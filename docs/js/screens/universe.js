@@ -146,7 +146,7 @@
     host.appendChild(p2);
 
     /* --- 다음 --------------------------------------------------------- */
-    const p3 = App.panel('다음 단계', { zoom: false });
+    const p3 = App.panel('다음 단계', { detail: false });
     p3.body.appendChild(App.note(
       '학습 실험실의 종목 목록에서 <b>선정된 ' + sel.picked.length + '개가 맨 위에</b> 올라옵니다. ' +
       '한 종목에서 좋았던 모델이 다른 종목에서도 좋은지 꼭 확인하세요. ' +

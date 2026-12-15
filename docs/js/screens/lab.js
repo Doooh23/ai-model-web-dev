@@ -58,7 +58,7 @@
    *  실험 조건 — 결과보다 위에 둡니다
    * ----------------------------------------------------------------------*/
   function condPanel(host) {
-    const p = App.panel('실험 조건', { sub: '모든 모델에 똑같이 적용됩니다', fold: true, open: true });
+    const p = App.panel('실험 조건', { sub: '모든 모델에 똑같이 적용됩니다' });
 
     const row = U.el('div', 'grid g4');
 
@@ -480,7 +480,7 @@
       const fp = foldPanel(run);
       if (fp) host.appendChild(fp);
 
-      const go = App.panel('다음 단계', { zoom: false });
+      const go = App.panel('다음 단계', { detail: false });
       go.body.appendChild(App.note(
         '성적표만으로는 "그래서 어느 모델이 좋은가"에 답할 수 없습니다. ' +
         '잘 맞히는 모델이 돈을 버는 모델이 아니고, 한 기간만 잘한 모델일 수도 있습니다. ' +

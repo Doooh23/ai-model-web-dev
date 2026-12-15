@@ -246,12 +246,12 @@ b, strong { font-weight: 650; color: var(--ink); }
 .panel-body > * + * { margin-top: 12px; }
 
 /* ----------------------------------------------------------------------------
- *  발표 보기 — 접기 / 크게 보기
- *  내용을 줄이지 않고 '한 번에 보이는 양'만 조절합니다. 강의실 뒷자리에서도
- *  읽히도록, 크게 보기에서는 글자 크기도 함께 올립니다.
+ *  발표 보기 — 「자세히 보기」 팝업과 배율
+ *  내용을 줄이지 않고 '한 번에 보이는 양'만 조절합니다. 교실 크기에 맞춰
+ *  팝업 안에서 배율을 올릴 수 있습니다.
  * --------------------------------------------------------------------------*/
-.panel-head.foldable { cursor: pointer; }
-.panel-head.foldable:hover { background: var(--surface-2); }
+.panel-head.clickable { cursor: pointer; }
+.panel-head.clickable:hover { background: var(--surface-2); }
 
 .panel-btn {
   font-size: 12px; line-height: 1; padding: 6px 11px; border-radius: 999px;
@@ -259,52 +259,65 @@ b, strong { font-weight: 650; color: var(--ink); }
   cursor: pointer; white-space: nowrap;
 }
 .panel-btn:hover { color: var(--ink); border-color: var(--brand); }
-.zoom-btn { order: 98; }
-.fold-btn { order: 99; }
-.fold-btn .chev { font-size: 10px; opacity: .75; margin-left: 2px; }
+.detail-btn { order: 99; }
 
 .panel.is-folded > .panel-body { display: none; }
 .panel.is-folded > .panel-head { border-bottom: 0; }
 
-/* 확대 */
-.zoom-backdrop {
+/* 팝업 */
+.open-backdrop {
   position: fixed; inset: 0; z-index: 90; display: none;
-  background: rgba(8, 10, 14, .74); backdrop-filter: blur(2px);
+  background: rgba(8, 10, 14, .78); backdrop-filter: blur(2px);
 }
-.zoom-backdrop.on { display: block; }
-body.zoom-open { overflow: hidden; }
+.open-backdrop.on { display: block; }
+body.popup-open { overflow: hidden; }
 
-.panel.is-zoomed {
+.panel.is-open {
   position: fixed; z-index: 100;
   top: 2vh; left: 2vw; right: 2vw; bottom: 2vh;
   margin: 0 !important; display: flex; flex-direction: column;
   box-shadow: 0 24px 80px rgba(0, 0, 0, .6);
 }
-.panel.is-zoomed > .panel-head { padding: 16px 112px 16px 24px; }
-.panel.is-zoomed > .panel-body { flex: 1; overflow: auto; padding: 22px 26px; }
-.panel.is-zoomed .fold-btn, .panel.is-zoomed .zoom-btn { display: none; }
+.panel.is-open > .panel-head { display: flex; padding: 16px 300px 16px 24px; border-bottom: 1px solid var(--line); }
+.panel.is-open > .panel-body { display: block; flex: 1; overflow: auto; padding: 22px 26px; }
+.panel.is-open .detail-btn { display: none; }
 
-.zoom-close {
-  position: absolute; top: 12px; right: 16px; z-index: 2;
-  font-size: 13px; padding: 7px 13px; border-radius: 999px; cursor: pointer;
-  border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink);
+/* 팝업 오른쪽 위 — 배율과 닫기 */
+.open-bar {
+  position: absolute; top: 12px; right: 16px; z-index: 3;
+  display: flex; align-items: center; gap: 6px;
 }
-.zoom-close:hover { border-color: var(--brand); }
+.open-bar .ob {
+  font-size: 13px; line-height: 1; padding: 8px 11px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink);
+  min-width: 34px;
+}
+.open-bar .ob:hover { border-color: var(--brand); }
+.open-bar .ob.reset, .open-bar .ob.close { min-width: 0; padding: 8px 12px; }
+.open-bar .ob.close { margin-left: 4px; }
+.open-bar .pct {
+  font-family: var(--mono, ui-monospace, monospace); font-size: 13px; color: var(--ink-2);
+  min-width: 46px; text-align: center;
+}
 
-/* 확대했을 때의 글자 크기 */
-.panel.is-zoomed .panel-title { font-size: 22px; }
-.panel.is-zoomed .panel-sub   { font-size: 15px; }
-.panel.is-zoomed table.t, .panel.is-zoomed table.tbl { font-size: 17px; }
-.panel.is-zoomed table.t th, .panel.is-zoomed table.tbl th { font-size: 15px; }
-.panel.is-zoomed .small { font-size: 16px; }
-.panel.is-zoomed .tiny  { font-size: 14px; }
-.panel.is-zoomed .note  { font-size: 16px; line-height: 1.7; }
-.panel.is-zoomed .stat .v { font-size: 30px; }
-.panel.is-zoomed .stat .k { font-size: 14px; }
-.panel.is-zoomed .stat .d { font-size: 14px; }
-.panel.is-zoomed .card    { font-size: 15px; }
-.panel.is-zoomed .checklist { font-size: 15.5px; }
-.panel.is-zoomed canvas { min-height: 48vh; }
+/* 팝업 기본 글자 — 배율 100%에서도 뒷자리에서 읽히도록 한 단계 키웁니다 */
+.panel.is-open .panel-title { font-size: 22px; }
+.panel.is-open .panel-sub   { font-size: 15px; }
+.panel.is-open table.t, .panel.is-open table.tbl { font-size: 16px; }
+.panel.is-open table.t th, .panel.is-open table.tbl th { font-size: 14.5px; }
+.panel.is-open .small { font-size: 15px; }
+.panel.is-open .tiny  { font-size: 13.5px; }
+.panel.is-open .note  { font-size: 15.5px; line-height: 1.7; }
+.panel.is-open .stat .v { font-size: 28px; }
+.panel.is-open .stat .k, .panel.is-open .stat .d { font-size: 14px; }
+.panel.is-open .card { font-size: 15px; }
+.panel.is-open .checklist { font-size: 15px; }
+.panel.is-open canvas { min-height: 46vh; }
+
+@media (max-width: 820px) {
+  .panel.is-open > .panel-head { padding: 54px 16px 14px; }
+  .open-bar { top: 10px; right: 10px; }
+}
 
 .grid { display: grid; gap: 12px; }
 .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
