@@ -32,6 +32,12 @@
 
     /* --- 기준 ---------------------------------------------------------- */
     const p0 = App.panel('선정 기준', { sub: '사람은 기준만 정하고 손을 뗍니다', fold: true });
+    App.setPreview(p0, App.chips([
+      '① 자료 기간 ' + U.pct(R.minCoverage, 0) + ' 이상',
+      '② 결측 ' + U.pct(R.maxMissing, 0) + ' 미만',
+      '③ 거래대금 큰 순',
+      '④ 한 업종 최대 ' + R.perSector + '종목'
+    ]));
     p0.body.appendChild(App.checklist([
       { ok: true, text: '<b>① 데이터 기간</b> — 전체 기간의 ' + U.pct(R.minCoverage, 0) +
         ' 이상 거래된 종목만. 최근 상장 종목은 학습에 쓸 과거가 모자랍니다.' },

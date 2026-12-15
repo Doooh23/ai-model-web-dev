@@ -79,16 +79,65 @@
    *  겨누기 어려우므로 누를 수 있는 면적을 넓게 둔 것입니다.
    * ----------------------------------------------------------------------*/
   App.addDetail = function (p) {
-    const btn = U.el('button', 'panel-btn detail-btn', '자세히 보기 ⤢');
+    // 버튼은 제목 줄 오른쪽이 아니라 패널 맨 아래에 가로로 깝니다. 패널에
+    // 이어 붙은 띠처럼 보여서 "여기를 누르면 더 있다"가 바로 읽힙니다.
+    const bar = U.el('div', 'detail-bar');
+    const btn = U.el('button', 'detail-btn', '자세히 보기 ⤢');
     btn.title = '팝업으로 크게 보기 (Esc로 닫기)';
     btn.addEventListener('click', function (ev) { ev.stopPropagation(); App.openPanel(p); });
-    p.actions.appendChild(btn);
+    bar.appendChild(btn);
+    p.appendChild(bar);
 
     p.head.classList.add('clickable');
     p.head.addEventListener('click', function (ev) {
       if (ev.target.closest('button, a, input, select, label')) return;
       App.openPanel(p);
     });
+  };
+
+  /*  접혀 있을 때도 보이는 한 줄 요약
+   *  제목만 덩그러니 있으면 무엇이 들어 있는지 알 수 없습니다. 이름만이라도
+   *  깔아 두면 「자세히 보기」를 누르지 않고도 대강 짐작이 갑니다. */
+  App.setPreview = function (p, node) {
+    if (!p.__preview) {
+      p.__preview = U.el('div', 'panel-preview');
+      p.insertBefore(p.__preview, p.body);
+    }
+    p.__preview.innerHTML = '';
+    p.__preview.appendChild(node);
+    return p.__preview;
+  };
+
+  //  이름 알약들 — 미리보기에 가장 많이 쓰는 모양
+  App.chips = function (names, cls) {
+    const w = U.el('div', 'chips');
+    names.forEach(function (n) { w.appendChild(U.el('span', 'chip' + (cls ? ' ' + cls : ''), n)); });
+    return w;
+  };
+
+  /* ------------------------------------------------------------------------
+   *  런처 — 패널을 깔지 않고 버튼만 보여 주고, 누르면 팝업으로 엽니다
+   *  결과가 여럿인 화면(모의투자 같은)에서 그래프와 표를 한꺼번에 펼쳐 두면
+   *  강의실에서는 아무것도 읽히지 않습니다. 버튼만 깔고 하나씩 띄웁니다.
+   * ----------------------------------------------------------------------*/
+  App.launcher = function (items) {
+    const g = U.el('div', 'launcher');
+    items.forEach(function (it) {
+      const b = U.el('button', 'launch');
+      const t = U.el('div', 'lt'); t.innerHTML = it.title; b.appendChild(t);
+      if (it.sub) { const s2 = U.el('div', 'ls'); s2.innerHTML = it.sub; b.appendChild(s2); }
+      b.appendChild(U.el('div', 'lgo', '자세히 보기 ⤢'));
+      b.addEventListener('click', it.onClick);
+      g.appendChild(b);
+    });
+    return g;
+  };
+
+  //  팝업으로만 쓸 패널은 화면에 깔지 않고 숨겨 둡니다.
+  App.stash = function (host, panel) {
+    panel.classList.add('is-stashed');
+    host.appendChild(panel);
+    return panel;
   };
 
   /* ------------------------------------------------------------------------

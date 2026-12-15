@@ -151,6 +151,18 @@
   function pickPanel(host) {
     const p = App.panel('모델 고르기', { sub: '기준선은 고르지 않아도 자동으로 함께 돌아갑니다', fold: true });
 
+    // 접힌 채로도 지금 무엇이 골라져 있는지는 보여야 합니다.
+    const picked = [];
+    ['direction', 'volatility'].forEach(function (task) {
+      (S.picked[task] || []).forEach(function (id) {
+        const d = REG.get(id);
+        if (d) picked.push(d.name);
+      });
+    });
+    App.setPreview(p, picked.length
+      ? App.chips(picked)
+      : U.el('div', 'small', '고른 모델이 없습니다. 「자세히 보기」에서 고르세요.'));
+
     ['direction', 'volatility'].forEach(function (task) {
       const t = REG.TASKS[task];
       const head = U.el('div', 'small');
