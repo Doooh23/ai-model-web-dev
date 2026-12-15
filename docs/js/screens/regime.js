@@ -157,7 +157,7 @@
 
     /* --- 국면별 모델 성적 ----------------------------------------------- */
     if (A.perModel.length) {
-      const p3 = App.panel('국면별 모델 성적 — 누가 어디서 강한가', {
+      const p3 = App.panel('국면별 모델 성적 — 누가 어디서 강한가', { fold: true,
         sub: '평균 하나로 뭉뚱그리면 완전히 가려지는 부분입니다'
       });
 
@@ -211,7 +211,7 @@
 
     /* --- 이상치 -------------------------------------------------------- */
     if (A.odd.length) {
-      const p4 = App.panel('이상한 날 찾기 — Isolation Forest', {
+      const p4 = App.panel('이상한 날 찾기 — Isolation Forest', { fold: true,
         sub: '몇 번만 잘라도 혼자 떨어져 나오는 날'
       });
       p4.body.appendChild(App.note(
@@ -239,7 +239,7 @@
     }
 
     /* --- 다음 --------------------------------------------------------- */
-    const p5 = App.panel('다음 단계');
+    const p5 = App.panel('다음 단계', { zoom: false });
     p5.body.appendChild(App.note(
       '이제 네 축(예측력·투자 성과·안정성·실용성)으로 점수를 매길 차례입니다. ' +
       '국면별 성적 차이가 컸다면, 종합 점수표의 <b>안정성 축</b>이 그 흔들림을 잡아냅니다.'));
@@ -269,7 +269,7 @@
   }
 
   function startPanel(host, hasRun) {
-    const p = App.panel(hasRun ? '국면을 나눠 봅시다' : '먼저 모델을 학습해야 합니다');
+    const p = App.panel(hasRun ? '국면을 나눠 봅시다' : '먼저 모델을 학습해야 합니다', { zoom: false });
     p.body.appendChild(App.note(hasRun
       ? '앞서 돌린 실험 결과 위에 <b>국면 라벨</b>을 얹습니다. 모델은 다시 학습하지 않고 ' +
         'k-means와 Isolation Forest만 추가로 돌립니다. 몇 초면 끝납니다.'

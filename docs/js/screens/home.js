@@ -45,7 +45,7 @@
       ));
 
       /* --- 사용설명서 --------------------------------------------------- */
-      const p0 = App.panel('처음이신가요?', { sub: '주식·AI·통계를 몰라도 됩니다' });
+      const p0 = App.panel('처음이신가요?', { sub: '주식·AI·통계를 몰라도 됩니다', fold: true });
       p0.body.appendChild(App.note(
         '화면 하나하나, 숫자 하나하나를 처음부터 설명한 <b>사용설명서</b>가 있습니다. ' +
         '따라 하면 되는 10분 코스, 화면에 나오는 모든 지표의 뜻과 기준값, ' +
@@ -54,6 +54,18 @@
       guide.addEventListener('click', function () { App.go('guide'); });
       p0.body.appendChild(guide);
       host.appendChild(p0);
+
+      /* --- 네 모델만 보는 판정 페이지 --------------------------------------- */
+      const pv = App.panel('결론만 빠르게 보고 싶다면', { sub: '별도 페이지 · 네 모델만', zoom: false });
+      pv.body.appendChild(App.note(
+        '이 사이트는 30개 모델을 여러 각도로 비교하는 실험실입니다. ' +
+        '그 대신 <b>LSTM · ARIMA · 랜덤포레스트 · 로지스틱 회귀</b> 네 모델만 놓고 ' +
+        '"기준선을 넘는가"라는 <b>한 가지 질문</b>에만 답하는 페이지를 따로 두었습니다. ' +
+        '모의투자 같은 실습 없이, 신뢰구간·겹별 성적·과적합 간격으로 결론을 바로 보여 줍니다.'));
+      const vlink = U.el('a', 'btn', '네 모델 판정 열기 →');
+      vlink.href = 'verdict.html';
+      pv.body.appendChild(vlink);
+      host.appendChild(pv);
 
       /* --- 지금 데이터 상태 ------------------------------------------------ */
       const m = DATA.state.meta || {};
@@ -76,7 +88,7 @@
       host.appendChild(p1);
 
       /* --- 학습 순서 ------------------------------------------------------- */
-      const p2 = App.panel('이 순서대로 보세요', { sub: '위에서부터 차례로 눌러 가면 됩니다' });
+      const p2 = App.panel('이 순서대로 보세요', { sub: '위에서부터 차례로 눌러 가면 됩니다', zoom: false });
       const route = U.el('div', 'route');
       ORDER.forEach(function (s) {
         const row = U.el('div', 'card');
@@ -100,7 +112,7 @@
       host.appendChild(p2);
 
       /* --- 먼저 알아 둘 것 -------------------------------------------------- */
-      const p3 = App.panel('시작하기 전에 알아 둘 것');
+      const p3 = App.panel('시작하기 전에 알아 둘 것', { fold: true });
       p3.body.appendChild(App.checklist([
         { ok: null, text: '데이터에 <b>생존 편향</b>이 있습니다 — ' +
           App.tipHTML('생존 편향', '지금까지 살아남은 종목만 담겨 있어서, 중간에 망해 지수에서 빠진 회사가 없습니다. 그래서 과거 성적이 실제보다 좋아 보입니다.') +

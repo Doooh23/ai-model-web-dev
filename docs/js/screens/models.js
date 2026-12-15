@@ -100,7 +100,7 @@
     /* --- 카드 ------------------------------------------------------------- */
     function section(title, sub, arr) {
       if (!arr.length) return;
-      const p = App.panel(title, { sub: sub });
+      const p = App.panel(title, { sub: sub, fold: true });
       const g = U.el('div', 'cards');
       arr.forEach(function (d) { g.appendChild(card(d)); });
       p.body.appendChild(g);
@@ -116,7 +116,7 @@
 
     /* --- 선정 기준 점수표 ------------------------------------------------- */
     const p2 = App.panel('왜 이 모델들을 골랐나 — 선정 기준표',
-      { sub: '성능은 선정 기준이 아닙니다. 성능은 실험해서 알아내는 것이니까요' });
+      { sub: '성능은 선정 기준이 아닙니다. 성능은 실험해서 알아내는 것이니까요', fold: true });
 
     p2.body.appendChild(App.note(
       '모델을 고른 기준은 세 가지입니다. ' +
