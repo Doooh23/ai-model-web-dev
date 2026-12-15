@@ -336,7 +336,7 @@
     } else if (S.tab === 'analogy') {
       section(host, '비유로 이해하기', '수식 없이 그림으로 잡고 넘어가는 것들', ANALOGY);
     } else if (S.tab === 'stats') {
-      const p = App.panel('통계 장치 — 개념만 알면 됩니다', {
+      const p = App.panel('통계 장치 — 개념만 알면 됩니다', { fold: true,
         sub: '수식은 몰라도 됩니다. ✓ / ✗ 만 읽을 수 있으면 충분합니다'
       });
       p.body.appendChild(App.note(
@@ -346,7 +346,7 @@
       STATS.forEach(function (it) { p.body.appendChild(item(it)); });
       host.appendChild(p);
     } else if (S.tab === 'traps') {
-      const p = App.panel('흔한 함정', { sub: '실무에서 실제로 겪는 것들, 그리고 이 사이트가 막는 방법' });
+      const p = App.panel('흔한 함정', { sub: '실무에서 실제로 겪는 것들, 그리고 이 사이트가 막는 방법', fold: true });
       TRAPS.forEach(function (t) {
         const d = U.el('details', 'formula');
         d.style.marginBottom = '6px';
@@ -361,7 +361,7 @@
       });
       host.appendChild(p);
     } else {
-      const p = App.panel('용어 사전', { sub: '총 ' + GLOSSARY.length + '개' });
+      const p = App.panel('용어 사전', { sub: '총 ' + GLOSSARY.length + '개', fold: true });
       const inp = U.el('input');
       inp.type = 'text';
       inp.placeholder = '용어 검색 (예: 샤프, 누출, AUC)';

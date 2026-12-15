@@ -19,6 +19,7 @@
 
   App.go = function (id) {
     if (!App.screens[id]) return;
+    if (App.closeZoom) App.closeZoom();   // 화면을 옮기면 확대는 풀어 둡니다
     App.screen = id;
     // 사용설명서는 내비에 따로 없는 화면입니다. 아무 탭도 안 켜져 있으면
     // "내가 어디 있는 거지"가 되므로, 들어온 곳인 '0 시작'을 켜 둡니다.
@@ -56,8 +57,101 @@
     const body = U.el('div', 'panel-body' + (opts.tight ? ' tight' : ''));
     p.appendChild(body);
     p.head = head; p.body = body; p.actions = actions;
+
+    /*  발표용 두 가지 — 내용은 그대로 두고 '보이는 양'만 조절합니다.
+     *    fold : 처음엔 제목만 보이고, 「자세히 보기」를 눌러야 펼쳐집니다.
+     *    zoom : 그 패널만 화면 가득 키웁니다(글자도 함께 커집니다).
+     *  둘 다 패널 부품에 넣었으므로 모든 화면이 한 번에 같은 동작을 합니다. */
+    if (opts.fold) App.makeFoldable(p, opts.open === true);
+    // 길잡이용 작은 패널(tight)과 명시적으로 끈 패널에는 붙이지 않습니다.
+    if (opts.zoom !== false && !opts.tight) App.makeZoomable(p);
     return p;
   };
+
+  /* ------------------------------------------------------------------------
+   *  접기 / 펼치기
+   *  제목 줄 아무 데나 눌러도 열리고 닫힙니다. 발표 중에는 작은 버튼을
+   *  정확히 겨누기 어려우므로 누를 수 있는 면적을 넓게 둔 것입니다.
+   * ----------------------------------------------------------------------*/
+  App.makeFoldable = function (p, open) {
+    const btn = U.el('button', 'panel-btn fold-btn');
+    function paint() {
+      const folded = p.classList.contains('is-folded');
+      btn.innerHTML = (folded ? '자세히 보기' : '접기') +
+        ' <span class="chev">' + (folded ? '▾' : '▴') + '</span>';
+      btn.setAttribute('aria-expanded', folded ? 'false' : 'true');
+    }
+    p.setFold = function (folded) {
+      p.classList.toggle('is-folded', !!folded);
+      paint();
+      if (!folded) setTimeout(function () { C.redrawAll(); }, 20);
+    };
+    p.setFold(open !== true);
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      p.setFold(!p.classList.contains('is-folded'));
+    });
+    p.actions.appendChild(btn);
+
+    p.head.classList.add('foldable');
+    p.head.addEventListener('click', function (ev) {
+      if (ev.target.closest('button, a, input, select, label')) return;
+      p.setFold(!p.classList.contains('is-folded'));
+    });
+  };
+
+  /* ------------------------------------------------------------------------
+   *  크게 보기 — 그 패널 하나만 화면을 가득 채웁니다
+   * ----------------------------------------------------------------------*/
+  let zoomed = null, backdrop = null;
+
+  App.makeZoomable = function (p) {
+    const btn = U.el('button', 'panel-btn zoom-btn', '⤢ 크게');
+    btn.title = '이 내용만 화면 가득 보기 (Esc로 닫기)';
+    btn.addEventListener('click', function (ev) { ev.stopPropagation(); App.zoomPanel(p); });
+    p.actions.appendChild(btn);
+  };
+
+  App.zoomPanel = function (p) {
+    if (zoomed === p) { App.closeZoom(); return; }
+    if (zoomed) App.closeZoom();
+
+    if (!backdrop) {
+      backdrop = U.el('div', 'zoom-backdrop');
+      backdrop.addEventListener('click', function () { App.closeZoom(); });
+      document.body.appendChild(backdrop);
+    }
+    // 접혀 있으면 펴고 나서 키웁니다.
+    if (p.setFold) p.setFold(false);
+
+    if (!p.__closeBtn) {
+      const c = U.el('button', 'zoom-close', '✕ 닫기');
+      c.addEventListener('click', function (ev) { ev.stopPropagation(); App.closeZoom(); });
+      p.__closeBtn = c;
+    }
+    p.appendChild(p.__closeBtn);
+
+    backdrop.classList.add('on');
+    document.body.classList.add('zoom-open');
+    p.classList.add('is-zoomed');
+    zoomed = p;
+    setTimeout(function () { C.redrawAll(); }, 20);
+  };
+
+  App.closeZoom = function () {
+    if (!zoomed) return;
+    const p = zoomed;
+    zoomed = null;
+    p.classList.remove('is-zoomed');
+    if (p.__closeBtn && p.__closeBtn.parentNode) p.__closeBtn.parentNode.removeChild(p.__closeBtn);
+    if (backdrop) backdrop.classList.remove('on');
+    document.body.classList.remove('zoom-open');
+    setTimeout(function () { C.redrawAll(); }, 20);
+  };
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') App.closeZoom();
+  });
 
   App.stat = function (label, value, detail, cls) {
     const d = U.el('div', 'stat');

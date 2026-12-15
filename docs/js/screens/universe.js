@@ -31,7 +31,7 @@
     const R = sel.rule;
 
     /* --- 기준 ---------------------------------------------------------- */
-    const p0 = App.panel('선정 기준', { sub: '사람은 기준만 정하고 손을 뗍니다' });
+    const p0 = App.panel('선정 기준', { sub: '사람은 기준만 정하고 손을 뗍니다', fold: true });
     p0.body.appendChild(App.checklist([
       { ok: true, text: '<b>① 데이터 기간</b> — 전체 기간의 ' + U.pct(R.minCoverage, 0) +
         ' 이상 거래된 종목만. 최근 상장 종목은 학습에 쓸 과거가 모자랍니다.' },
@@ -95,7 +95,7 @@
     host.appendChild(p1);
 
     /* --- 전체 표 (탈락 사유 포함) ---------------------------------------- */
-    const p2 = App.panel('전체 ' + sel.nAll + '개 종목과 탈락 사유', {
+    const p2 = App.panel('전체 ' + sel.nAll + '개 종목과 탈락 사유', { fold: true,
       sub: '왜 빠졌는지 확인할 수 없으면 "기준이 골랐다"는 말을 믿을 수 없습니다'
     });
     const toggle = U.el('button', 'btn sm', S.showAll ? '요약만 보기' : '전체 목록 보기');
@@ -146,7 +146,7 @@
     host.appendChild(p2);
 
     /* --- 다음 --------------------------------------------------------- */
-    const p3 = App.panel('다음 단계');
+    const p3 = App.panel('다음 단계', { zoom: false });
     p3.body.appendChild(App.note(
       '학습 실험실의 종목 목록에서 <b>선정된 ' + sel.picked.length + '개가 맨 위에</b> 올라옵니다. ' +
       '한 종목에서 좋았던 모델이 다른 종목에서도 좋은지 꼭 확인하세요. ' +

@@ -58,7 +58,7 @@
    *  실험 조건 — 결과보다 위에 둡니다
    * ----------------------------------------------------------------------*/
   function condPanel(host) {
-    const p = App.panel('실험 조건', { sub: '모든 모델에 똑같이 적용됩니다' });
+    const p = App.panel('실험 조건', { sub: '모든 모델에 똑같이 적용됩니다', fold: true, open: true });
 
     const row = U.el('div', 'grid g4');
 
@@ -149,7 +149,7 @@
    *  모델 고르기
    * ----------------------------------------------------------------------*/
   function pickPanel(host) {
-    const p = App.panel('모델 고르기', { sub: '기준선은 고르지 않아도 자동으로 함께 돌아갑니다' });
+    const p = App.panel('모델 고르기', { sub: '기준선은 고르지 않아도 자동으로 함께 돌아갑니다', fold: true });
 
     ['direction', 'volatility'].forEach(function (task) {
       const t = REG.TASKS[task];
@@ -423,7 +423,7 @@
   function foldPanel(run) {
     const dir = run.results.filter(function (r) { return r.task === 'direction'; });
     if (!dir.length) return null;
-    const p = App.panel('폴드별 성적 전체', {
+    const p = App.panel('폴드별 성적 전체', { fold: true,
       sub: '평균만 보여 주면 어느 구간에서 벌었는지 숨길 수 있습니다'
     });
 
@@ -480,7 +480,7 @@
       const fp = foldPanel(run);
       if (fp) host.appendChild(fp);
 
-      const go = App.panel('다음 단계');
+      const go = App.panel('다음 단계', { zoom: false });
       go.body.appendChild(App.note(
         '성적표만으로는 "그래서 어느 모델이 좋은가"에 답할 수 없습니다. ' +
         '잘 맞히는 모델이 돈을 버는 모델이 아니고, 한 기간만 잘한 모델일 수도 있습니다. ' +
