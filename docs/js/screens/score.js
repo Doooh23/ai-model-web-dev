@@ -42,9 +42,12 @@
    *  ① 공정성 전제
    * ----------------------------------------------------------------------*/
   function fairPanel(run) {
-    const p = App.panel('이 점수표를 믿어도 되는 이유', { fold: true,
+    const p = App.panel('이 점수표를 믿어도 되는 이유', {
       sub: '숫자보다 먼저 읽어야 하는 부분입니다'
     });
+    App.summary(p,
+      '모든 모델이 <b>같은 종목·같은 기간·같은 입력값·같은 시드</b>로 돌았는지, ' +
+      '미래 정보가 새지 않았는지를 자동으로 점검한 결과입니다.');
     const d = run.describe;
     p.body.appendChild(App.checklist([
       { ok: true, text: '<b>같은 종목 · 같은 기간 · 같은 피처 · 같은 시드</b> — ' +
@@ -67,7 +70,7 @@
    *  ③ 가중치 슬라이더
    * ----------------------------------------------------------------------*/
   function weightPanel(onChange) {
-    const p = App.panel('가중치 — 직접 바꿔 보세요', { fold: true,
+    const p = App.panel('가중치 — 직접 바꿔 보세요', {
       sub: '"왜 예측력이 30%냐"는 물음의 답은 "직접 바꿔 보세요"입니다'
     });
 
@@ -126,6 +129,12 @@
     const p = App.panel('종합 순위 — ' + SCORE.TASK_NAME[task], {
       sub: isDir ? '내일 오를지 맞히는 문제' : '내일 얼마나 출렁일지 맞히는 문제'
     });
+
+    // 페이지에는 상위 세 줄만. 레이더와 전체 표는 팝업에서 봅니다.
+    App.setPreview(p, App.chips(rows.slice(0, 3).map(function (r, i) {
+      return (i + 1) + '위 ' + r.name + (r.baseline ? ' (기준선)' : '') +
+        '  ' + (r.total >= 0 ? '+' : '') + r.total.toFixed(1);
+    })));
 
     // --- 레이더 ---------------------------------------------------------
     const pick = rows.filter(function (r) { return !r.baseline; }).slice(0, 4);
@@ -225,9 +234,13 @@
    *  ④ 통계 검정
    * ----------------------------------------------------------------------*/
   function statsPanel(table) {
-    const p = App.panel('우연이 아니라는 증거가 있는가', { fold: true,
+    const p = App.panel('우연이 아니라는 증거가 있는가', {
       sub: '점수가 높아도 이 구역이 전부 ✗ 라면 자랑할 수 없습니다'
     });
+    App.summary(p,
+      '"점수가 높다"와 "우연이 아니다"는 다릅니다. AUC는 <b>Hanley–McNeil</b>, ' +
+      '수익은 <b>이동블록 부트스트랩</b>, 변동성 오차는 <b>Diebold–Mariano</b>로 ' +
+      '하나씩 확인해 ✓ / ✗ 로 표시했습니다.');
 
     p.body.appendChild(App.note(
       '좋은 성적이 나왔을 때 물어야 할 마지막 질문은 "운이 좋았던 것 아닌가"입니다. ' +
@@ -316,7 +329,7 @@
    * ----------------------------------------------------------------------*/
   function verdictPanel(table) {
     const wn = SCORE.winners(table);
-    const p = App.panel('결론', { sub: '"1등 모델"은 뽑지 않습니다' });
+    const p = App.panel('결론', { sub: '"1등 모델"은 뽑지 않습니다', detail: false });
 
     const v = U.el('div', 'intro');
     v.style.margin = '0';

@@ -97,6 +97,9 @@
     const p1 = App.panel('시장을 셋으로 나누면', {
       sub: 'k-means가 수익률과 변동성 두 축만 보고 스스로 나눈 것입니다'
     });
+    App.summary(p1,
+      '수익률과 변동성 두 숫자만 주고 <b>k-means</b>가 스스로 나눈 세 국면을 시기별 띠로 그립니다. 코로나도 금리 인상도 알려 주지 않았는데 그 시기가 드러납니다.');
+
     const cv = U.el('canvas');
     cv.style.height = '86px';
     p1.body.appendChild(cv);
@@ -120,6 +123,9 @@
 
     /* --- 국면 요약 ------------------------------------------------------ */
     const p2 = App.panel('국면별 성격', { sub: '이름은 미리 정한 것이 아니라 실제 평균을 보고 붙였습니다' });
+    App.setPreview(p2, App.chips(A.summary.map(function (s) {
+      return s.name + ' ' + U.comma(s.n) + '일';
+    })));
     const rows = A.summary.map(function (s, i) {
       const dot = '<span class="legend-dot" style="background:' + COLORS[i] + ';display:inline-block;margin-right:6px"></span>';
       return [
@@ -157,9 +163,12 @@
 
     /* --- 국면별 모델 성적 ----------------------------------------------- */
     if (A.perModel.length) {
-      const p3 = App.panel('국면별 모델 성적 — 누가 어디서 강한가', { fold: true,
+      const p3 = App.panel('국면별 모델 성적 — 누가 어디서 강한가', {
         sub: '평균 하나로 뭉뚱그리면 완전히 가려지는 부분입니다'
       });
+      App.summary(p3,
+        '같은 모델이라도 <b>장세에 따라 성적이 다릅니다.</b> 모델별·국면별 AUC와 ' +
+        '연율 수익을 나란히 놓고, 특정 구간에서만 통하는 모델이 있는지 봅니다.');
 
       const heads = [{ label: '모델', width: '18%' }];
       A.summary.forEach(function (s, i) {
@@ -211,9 +220,12 @@
 
     /* --- 이상치 -------------------------------------------------------- */
     if (A.odd.length) {
-      const p4 = App.panel('이상한 날 찾기 — Isolation Forest', { fold: true,
+      const p4 = App.panel('이상한 날 찾기 — Isolation Forest', {
         sub: '몇 번만 잘라도 혼자 떨어져 나오는 날'
       });
+      App.summary(p4,
+        '정답을 주지 않고 <b>혼자 튀는 날</b>만 찾아내는 방법입니다. 급등락이 실제로 ' +
+        '걸러지는지, 그 날들이 어느 국면에 몰려 있는지 확인합니다.');
       p4.body.appendChild(App.note(
         '이 모델은 "정상이 무엇인가"를 배우지 않습니다. 그냥 아무 기준으로나 데이터를 계속 ' +
         '반으로 자르면서, <b>몇 번 만에 혼자 남는지</b>를 셉니다. 몇 번 안 잘라도 혼자 떨어지는 ' +

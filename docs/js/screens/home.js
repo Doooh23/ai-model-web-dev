@@ -45,7 +45,7 @@
       ));
 
       /* --- 사용설명서 --------------------------------------------------- */
-      const p0 = App.panel('처음이신가요?', { sub: '주식·AI·통계를 몰라도 됩니다', fold: true });
+      const p0 = App.panel('처음이신가요?', { sub: '주식·AI·통계를 몰라도 됩니다', detail: false });
       p0.body.appendChild(App.note(
         '화면 하나하나, 숫자 하나하나를 처음부터 설명한 <b>사용설명서</b>가 있습니다. ' +
         '따라 하면 되는 10분 코스, 화면에 나오는 모든 지표의 뜻과 기준값, ' +
@@ -69,7 +69,7 @@
 
       /* --- 지금 데이터 상태 ------------------------------------------------ */
       const m = DATA.state.meta || {};
-      const p1 = App.panel('데이터 현황', { sub: '매일 미국장 마감 뒤 자동으로 갱신됩니다' });
+      const p1 = App.panel('데이터 현황', { sub: '매일 미국장 마감 뒤 자동으로 갱신됩니다', detail: false });
       const g = U.el('div', 'grid g4');
       g.appendChild(App.stat('마지막 갱신', (m.updated || '—').replace(' UTC', ''), 'UTC 기준'));
       g.appendChild(App.stat('종목 수', String(m.n_tickers || DATA.state.tickers.length), '나스닥100 + 벤치마크'));
@@ -112,7 +112,8 @@
       host.appendChild(p2);
 
       /* --- 먼저 알아 둘 것 -------------------------------------------------- */
-      const p3 = App.panel('시작하기 전에 알아 둘 것', { fold: true });
+      const p3 = App.panel('시작하기 전에 알아 둘 것');
+      App.setPreview(p3, App.chips(['생존 편향 있음', '교육·연구용', '거래비용 반영', '미래 정보 차단']));
       p3.body.appendChild(App.checklist([
         { ok: null, text: '데이터에 <b>생존 편향</b>이 있습니다 — ' +
           App.tipHTML('생존 편향', '지금까지 살아남은 종목만 담겨 있어서, 중간에 망해 지수에서 빠진 회사가 없습니다. 그래서 과거 성적이 실제보다 좋아 보입니다.') +

@@ -305,6 +305,8 @@
 
   function section(host, title, sub, list) {
     const p = App.panel(title, { sub: sub });
+    App.setPreview(p, App.chips(list.map(function (it) { return it.q || it.t || it.name || ''; })
+      .filter(function (x) { return x; })));
     list.forEach(function (it) { p.body.appendChild(item(it)); });
     host.appendChild(p);
   }
@@ -336,9 +338,11 @@
     } else if (S.tab === 'analogy') {
       section(host, '비유로 이해하기', '수식 없이 그림으로 잡고 넘어가는 것들', ANALOGY);
     } else if (S.tab === 'stats') {
-      const p = App.panel('통계 장치 — 개념만 알면 됩니다', { fold: true,
+      const p = App.panel('통계 장치 — 개념만 알면 됩니다', {
         sub: '수식은 몰라도 됩니다. ✓ / ✗ 만 읽을 수 있으면 충분합니다'
       });
+      App.setPreview(p, App.chips(
+        ['Hanley–McNeil 검정', '이동블록 부트스트랩', 'Diebold–Mariano 검정', '다중검정']));
       p.body.appendChild(App.note(
         '아래 세 가지는 <b>"우연 아냐?"라는 질문에 답하는 장치</b>입니다. ' +
         '고등학교 과정을 넘어서므로 수식은 다루지 않습니다. 대신 각 장치가 무엇을 하는지와 ' +
@@ -346,7 +350,7 @@
       STATS.forEach(function (it) { p.body.appendChild(item(it)); });
       host.appendChild(p);
     } else if (S.tab === 'traps') {
-      const p = App.panel('흔한 함정', { sub: '실무에서 실제로 겪는 것들, 그리고 이 사이트가 막는 방법', fold: true });
+      const p = App.panel('흔한 함정', { sub: '실무에서 실제로 겪는 것들, 그리고 이 사이트가 막는 방법' });
       TRAPS.forEach(function (t) {
         const d = U.el('details', 'formula');
         d.style.marginBottom = '6px';
@@ -361,7 +365,7 @@
       });
       host.appendChild(p);
     } else {
-      const p = App.panel('용어 사전', { sub: '총 ' + GLOSSARY.length + '개', fold: true });
+      const p = App.panel('용어 사전', { sub: '총 ' + GLOSSARY.length + '개' });
       const inp = U.el('input');
       inp.type = 'text';
       inp.placeholder = '용어 검색 (예: 샤프, 누출, AUC)';

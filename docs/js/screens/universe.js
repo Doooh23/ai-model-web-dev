@@ -31,7 +31,7 @@
     const R = sel.rule;
 
     /* --- 기준 ---------------------------------------------------------- */
-    const p0 = App.panel('선정 기준', { sub: '사람은 기준만 정하고 손을 뗍니다', fold: true });
+    const p0 = App.panel('선정 기준', { sub: '사람은 기준만 정하고 손을 뗍니다' });
     App.setPreview(p0, App.chips([
       '① 자료 기간 ' + U.pct(R.minCoverage, 0) + ' 이상',
       '② 결측 ' + U.pct(R.maxMissing, 0) + ' 미만',
@@ -69,7 +69,7 @@
       '연율 · 낮은 종목과 높은 종목이 섞여야 좋습니다'));
     g.appendChild(App.stat('공통 데이터 기간', DATA.state.dates[0] || '—',
       String(DATA.state.dates.length) + '거래일 · ' + (DATA.state.full ? '전체' : '최근 구간만')));
-    p1.body.appendChild(g);
+    App.setPreview(p1, g);   // 숫자 카드는 페이지에, 종목 표는 팝업에
 
     const rows = sel.pickedRows.map(function (r) {
       return [
@@ -101,9 +101,12 @@
     host.appendChild(p1);
 
     /* --- 전체 표 (탈락 사유 포함) ---------------------------------------- */
-    const p2 = App.panel('전체 ' + sel.nAll + '개 종목과 탈락 사유', { fold: true,
+    const p2 = App.panel('전체 ' + sel.nAll + '개 종목과 탈락 사유', {
       sub: '왜 빠졌는지 확인할 수 없으면 "기준이 골랐다"는 말을 믿을 수 없습니다'
     });
+    App.summary(p2,
+      '후보 <b>' + sel.nAll + '개</b> 전부와, 떨어진 종목이 <b>어느 기준에서</b> 걸렸는지를 ' +
+      '한 줄씩 공개합니다. 손으로 고르지 않았다는 것을 확인할 수 있는 자리입니다.');
     const toggle = U.el('button', 'btn sm', S.showAll ? '요약만 보기' : '전체 목록 보기');
     toggle.addEventListener('click', function () { S.showAll = !S.showAll; draw(host); });
     p2.actions.appendChild(toggle);

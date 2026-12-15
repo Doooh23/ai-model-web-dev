@@ -270,11 +270,13 @@ b, strong { font-weight: 650; color: var(--ink); }
 }
 .detail-btn:hover { background: var(--surface-2); color: var(--brand-2); }
 
-/* 접혔을 때 보이는 한 줄 요약 */
-.panel-preview { display: none; padding: 12px 16px 14px; }
-.panel.is-folded > .panel-preview { display: block; }
-.panel.is-folded > .panel-body { display: none; }
-.panel.is-folded > .panel-head { border-bottom: 0; }
+/* 페이지에는 요약만, 팝업에는 본문만 — 둘이 겹치지 않습니다 */
+.panel-preview { display: none; padding: 14px 16px 15px; }
+.panel.has-detail > .panel-preview { display: block; }
+.panel.has-detail > .panel-body { display: none; }
+.panel.has-detail > .panel-head { border-bottom: 0; }
+.summary { font-size: 13.5px; color: var(--ink-2); line-height: 1.75; }
+.summary b { color: var(--ink); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {

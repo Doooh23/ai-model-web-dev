@@ -125,7 +125,8 @@
     f4.appendChild(sel4);
     row.appendChild(f4);
 
-    p.body.appendChild(row);
+    // 페이지에는 조건 고르는 칸만 깔고, 공정성 점검은 팝업으로 보냅니다.
+    App.setPreview(p, row);
 
     // 공정성 체크리스트 — 이 화면의 핵심 장치
     const n = DATA.state.dates.length;
@@ -149,19 +150,10 @@
    *  모델 고르기
    * ----------------------------------------------------------------------*/
   function pickPanel(host) {
-    const p = App.panel('모델 고르기', { sub: '기준선은 고르지 않아도 자동으로 함께 돌아갑니다', fold: true });
-
-    // 접힌 채로도 지금 무엇이 골라져 있는지는 보여야 합니다.
-    const picked = [];
-    ['direction', 'volatility'].forEach(function (task) {
-      (S.picked[task] || []).forEach(function (id) {
-        const d = REG.get(id);
-        if (d) picked.push(d.name);
-      });
+    // 여기서는 직접 골라야 하므로 접지 않고 전부 펼쳐 둡니다.
+    const p = App.panel('모델 고르기', {
+      sub: '기준선은 고르지 않아도 자동으로 함께 돌아갑니다', detail: false
     });
-    App.setPreview(p, picked.length
-      ? App.chips(picked)
-      : U.el('div', 'small', '고른 모델이 없습니다. 「자세히 보기」에서 고르세요.'));
 
     ['direction', 'volatility'].forEach(function (task) {
       const t = REG.TASKS[task];
@@ -292,11 +284,11 @@
 
     const p = App.panel('방향 예측 성적표', { sub: '내일 오를지 맞히는 문제 · ' + run.config.ticker });
 
-    p.body.appendChild(App.note(
+    App.summary(p,
       'AUC는 <b>오를 날과 내릴 날을 구별하는 능력</b>입니다. 0.5면 실력이 없다는 뜻이고 ' +
       '1에 가까울수록 좋습니다. 정확도는 함께 보되 혼자 믿으면 안 됩니다 — 상승일이 ' +
       '조금 더 많아서 "무조건 오른다"만 찍어도 ' +
-      U.pct(Math.max(run.dataset.upRate, 1 - run.dataset.upRate), 1) + '가 나옵니다.'));
+      U.pct(Math.max(run.dataset.upRate, 1 - run.dataset.upRate), 1) + '가 나옵니다.');
 
     const rows = rows0.map(function (r) {
       const upRate = U.mean(r.folds.map(function (f) { return f.upRate; }));
@@ -387,10 +379,10 @@
     rows0.sort(function (a, b) { return (a.agg.mse.mean || 9e9) - (b.agg.mse.mean || 9e9); });
 
     const p = App.panel('변동성 예측 성적표', { sub: '내일 얼마나 출렁일지 맞히는 문제' });
-    p.body.appendChild(App.note(
+    App.summary(p,
       '여기서는 방향을 묻지 않습니다. <b>움직임의 크기</b>만 맞히면 됩니다. ' +
       '방향과 달리 이건 꽤 잘 맞습니다 — 변동성은 뭉쳐서 오기 때문입니다. ' +
-      '기준선은 금융회사들이 실제로 쓰는 <b>EWMA</b>이고, 그보다 오차(MSE)가 작으면 이긴 것입니다.'));
+      '기준선은 금융회사들이 실제로 쓰는 <b>EWMA</b>이고, 그보다 오차(MSE)가 작으면 이긴 것입니다.');
 
     const ewmaFold = ewma ? ewma.folds.map(function (f) { return f.mse; }) : null;
     const rows = rows0.map(function (r) {
@@ -435,9 +427,13 @@
   function foldPanel(run) {
     const dir = run.results.filter(function (r) { return r.task === 'direction'; });
     if (!dir.length) return null;
-    const p = App.panel('폴드별 성적 전체', { fold: true,
+    const p = App.panel('폴드별 성적 전체', {
       sub: '평균만 보여 주면 어느 구간에서 벌었는지 숨길 수 있습니다'
     });
+
+    App.summary(p,
+      '다섯 구간의 성적을 따로 펼쳐 봅니다. <b>다섯 칸이 들쭉날쭉하다면</b> 평균이 ' +
+      '아무리 좋아도 믿기 어렵습니다 — 한 구간에서만 잘 맞은 모델이기 때문입니다.');
 
     const heads = [{ label: '모델', width: '24%' }];
     run.splits.forEach(function (sp, k) {
