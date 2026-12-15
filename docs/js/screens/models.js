@@ -100,7 +100,7 @@
     /* --- 카드 ------------------------------------------------------------- */
     function section(title, sub, arr) {
       if (!arr.length) return;
-      const p = App.panel(title, { sub: sub, fold: true });
+      const p = App.panel(title, { sub: sub });
       // 접힌 상태에서도 어떤 모델이 들었는지는 보이게 이름만 깔아 둡니다.
       App.setPreview(p, App.chips(arr.map(function (d) { return d.name; })));
       const g = U.el('div', 'cards');
@@ -118,7 +118,7 @@
 
     /* --- 선정 기준 점수표 ------------------------------------------------- */
     const p2 = App.panel('왜 이 모델들을 골랐나 — 선정 기준표',
-      { sub: '성능은 선정 기준이 아닙니다. 성능은 실험해서 알아내는 것이니까요', fold: true });
+      { sub: '성능은 선정 기준이 아닙니다. 성능은 실험해서 알아내는 것이니까요' });
 
     App.setPreview(p2, App.chips(
       ['① 계열이 겹치지 않을 것', '② 감당 가능한 연산량', '③ 기준선 포함']));

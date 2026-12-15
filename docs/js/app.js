@@ -65,11 +65,17 @@
      *  팝업으로 띄웁니다. 팝업 안에서 배율을 직접 올릴 수 있으므로 교실
      *  크기나 빔프로젝터 해상도에 맞춰 그 자리에서 맞추면 됩니다.
      *
-     *    fold   : 본문을 접어 둡니다(제목 줄만 보임).
-     *    detail : 「자세히 보기」 버튼을 답니다. 기본으로 붙습니다.
+     *    detail : 「자세히 보기」 버튼을 답니다(기본값). 이 패널의 본문은
+     *             팝업에서만 보이고, 페이지에는 setPreview 로 넣은 요약만
+     *             나옵니다. 그래서 누르기 전과 후의 내용이 겹치지 않습니다.
      *  패널 부품에 넣었으므로 모든 화면이 같은 방식으로 동작합니다. */
-    if (opts.fold) p.classList.add('is-folded');
-    if (opts.detail !== false && !opts.tight) App.addDetail(p);
+    if (opts.detail !== false && !opts.tight) {
+      // 「자세히 보기」가 붙는 패널은 본문을 팝업에서만 보여 줍니다.
+      // 페이지에는 요약(setPreview)만 깔려서, 누르기 전과 후에 같은 내용이
+      // 두 번 나오는 일이 없습니다.
+      p.classList.add('has-detail');
+      App.addDetail(p);
+    }
     return p;
   };
 
@@ -106,6 +112,13 @@
     p.__preview.innerHTML = '';
     p.__preview.appendChild(node);
     return p.__preview;
+  };
+
+  //  글로 된 요약 — 패널 머리말을 그대로 옮겨 올 때 씁니다
+  App.summary = function (p, html) {
+    const d = U.el('div', 'summary');
+    d.innerHTML = html;
+    return App.setPreview(p, d);
   };
 
   //  이름 알약들 — 미리보기에 가장 많이 쓰는 모양

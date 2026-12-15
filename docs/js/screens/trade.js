@@ -52,7 +52,7 @@
     dir.sort(function (a, b) { return (b.agg.sharpe.mean || -9) - (a.agg.sharpe.mean || -9); });
 
     /* --- 자산곡선 ------------------------------------------------------ */
-    const p1 = App.panel('자산곡선', {
+    const p1 = App.panel('자산곡선', { detail: false,
       sub: CAPITAL.toLocaleString('ko-KR') + '원으로 시작해 ' + run.config.ticker + '을 매매했다면'
     });
     // 기준선은 아래 회색 점선 하나로 충분합니다(같은 선을 두 번 그리면 헷갈립니다).
@@ -84,7 +84,7 @@
     }, 0);
 
     /* --- 성과 표 ------------------------------------------------------- */
-    const p2 = App.panel('성과 비교', { sub: '거래비용 편도 ' + (run.config.costBps / 100).toFixed(2) + '% 적용 후' });
+    const p2 = App.panel('성과 비교', { detail: false, sub: '거래비용 편도 ' + (run.config.costBps / 100).toFixed(2) + '% 적용 후' });
     const rows = dir.map(function (r) {
       const a = r.agg;
       const trades = Math.round(a.turnover.mean * a.n.mean);
@@ -137,7 +137,7 @@
     App.stash(host, p2);
 
     /* --- 거래비용 민감도 ------------------------------------------------ */
-    const p3 = App.panel('거래비용을 바꾸면', {
+    const p3 = App.panel('거래비용을 바꾸면', { detail: false,
       sub: '백테스트에서 살아남은 전략의 절반은 여기서 죽습니다'
     });
     p3.body.appendChild(App.note(
