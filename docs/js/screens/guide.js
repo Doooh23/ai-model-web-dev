@@ -157,7 +157,7 @@
     ));
 
     if (S.error) {
-      const p = App.panel('설명서를 불러오지 못했습니다', { zoom: false });
+      const p = App.panel('설명서를 불러오지 못했습니다', { detail: false });
       p.body.appendChild(App.note(
         U.escape(S.error) + '<br><br>' +
         '<code>docs/' + U.escape(FILE) + '</code> 파일을 읽지 못했습니다. ' +
@@ -172,7 +172,7 @@
     }
 
     if (S.html === null) {
-      const p = App.panel('설명서를 불러오는 중', { zoom: false });
+      const p = App.panel('설명서를 불러오는 중', { detail: false });
       const w = U.el('div');
       w.innerHTML = '<span class="spinner"></span><span class="small" style="margin-left:9px">잠시만요…</span>';
       p.body.appendChild(w);
@@ -204,7 +204,7 @@
     host.appendChild(p);
 
     /* --- 다음 --------------------------------------------------------- */
-    const p2 = App.panel('읽었으면', { zoom: false });
+    const p2 = App.panel('읽었으면', { detail: false });
     p2.body.appendChild(App.note(
       '설명서 3장 <b>처음 10분 코스</b>를 그대로 따라 하는 것이 가장 빠릅니다. ' +
       '모르는 용어가 나오면 <b>배우기</b> 화면의 용어 사전에서 바로 찾을 수 있습니다.'));

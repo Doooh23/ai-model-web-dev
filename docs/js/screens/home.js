@@ -56,7 +56,7 @@
       host.appendChild(p0);
 
       /* --- 네 모델만 보는 판정 페이지 --------------------------------------- */
-      const pv = App.panel('결론만 빠르게 보고 싶다면', { sub: '별도 페이지 · 네 모델만', zoom: false });
+      const pv = App.panel('결론만 빠르게 보고 싶다면', { sub: '별도 페이지 · 네 모델만', detail: false });
       pv.body.appendChild(App.note(
         '이 사이트는 30개 모델을 여러 각도로 비교하는 실험실입니다. ' +
         '그 대신 <b>LSTM · ARIMA · 랜덤포레스트 · 로지스틱 회귀</b> 네 모델만 놓고 ' +
@@ -88,7 +88,7 @@
       host.appendChild(p1);
 
       /* --- 학습 순서 ------------------------------------------------------- */
-      const p2 = App.panel('이 순서대로 보세요', { sub: '위에서부터 차례로 눌러 가면 됩니다', zoom: false });
+      const p2 = App.panel('이 순서대로 보세요', { sub: '위에서부터 차례로 눌러 가면 됩니다', detail: false });
       const route = U.el('div', 'route');
       ORDER.forEach(function (s) {
         const row = U.el('div', 'card');
