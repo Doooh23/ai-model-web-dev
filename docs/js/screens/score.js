@@ -71,6 +71,11 @@
       sub: '"왜 예측력이 30%냐"는 물음의 답은 "직접 바꿔 보세요"입니다'
     });
 
+    // 접힌 채로도 지금 비중이 몇 대 몇인지는 보여야 합니다.
+    App.setPreview(p, App.chips(SCORE.AXES.map(function (a) {
+      return a.name + ' ' + Math.round(weights()[a.id]) + '%';
+    })));
+
     p.body.appendChild(App.note(
       '아래 값을 움직이면 순위가 <b>즉시</b> 다시 계산됩니다. 슬라이더를 극단으로 밀어 봤을 때 ' +
       '1등이 계속 바뀐다면, 그 순위는 원래 그만큼 불안정한 것입니다. 그 사실 자체가 결과입니다.'));

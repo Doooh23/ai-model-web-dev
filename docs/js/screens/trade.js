@@ -78,7 +78,7 @@
     p1.body.appendChild(App.note(
       '<b>다섯 겹의 시험 구간을 이어 붙인 곡선입니다.</b> 각 구간은 그 앞의 과거로만 학습한 ' +
       '모델이 만든 것이라, 실제로 그때그때 굴렸다면 이랬을 것이라는 뜻에 가깝습니다.'));
-    host.appendChild(p1);
+    App.stash(host, p1);
     setTimeout(function () {
       C.line(cv, { labels: dates, series: series, yFmt: function (v) { return U.compact(v); } });
     }, 0);
@@ -134,10 +134,10 @@
         U.escape(bySharpe[0].name) + '</b>(샤프 ' + U.fmt(bySharpe[0].agg.sharpe.mean, 2) + ')입니다. ' +
         '둘은 다른 모델입니다. 이것이 이 화면의 핵심입니다.', 'ok'));
     }
-    host.appendChild(p2);
+    App.stash(host, p2);
 
     /* --- 거래비용 민감도 ------------------------------------------------ */
-    const p3 = App.panel('거래비용을 바꾸면', { fold: true,
+    const p3 = App.panel('거래비용을 바꾸면', {
       sub: '백테스트에서 살아남은 전략의 절반은 여기서 죽습니다'
     });
     p3.body.appendChild(App.note(
@@ -168,7 +168,22 @@
       '초록색은 그 비용에서도 바이앤홀드를 이겼다는 뜻입니다. ' +
       '현실의 개인 투자자 비용은 <b>편도 0.1~0.25%</b> 정도입니다(수수료 + 세금 + 슬리피지). ' +
       '그 칸에서 초록이 없다면, 이 전략들은 현실에서 돈을 벌지 못합니다.', 'warn'));
-    host.appendChild(p3);
+    App.stash(host, p3);
+
+    /* --- 버튼으로 열기 --------------------------------------------------
+     *  그래프와 표를 한 화면에 모두 펼쳐 두면 강의실에서는 아무것도 읽히지
+     *  않습니다. 버튼만 깔아 두고 하나씩 팝업으로 띄웁니다. */
+    host.appendChild(App.launcher([
+      { title: '자산곡선',
+        sub: CAPITAL.toLocaleString('ko-KR') + '원으로 시작했다면 자산이 어떻게 움직였는가',
+        onClick: function () { App.openPanel(p1); } },
+      { title: '성과 비교',
+        sub: '연수익 · 샤프지수 · 최대낙폭 · 매매 횟수를 모델별로',
+        onClick: function () { App.openPanel(p2); } },
+      { title: '거래비용을 바꾸면',
+        sub: '편도 0%에서 0.50%까지, 비용만 다시 물려 계산',
+        onClick: function () { App.openPanel(p3); } }
+    ]));
 
     /* --- 다음 --------------------------------------------------------- */
     const p4 = App.panel('다음 단계', { detail: false });
