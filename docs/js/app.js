@@ -17,10 +17,31 @@
   App.host = function () { return $('#screen'); };
   App.scrollTop = function () { window.scrollTo(0, 0); };
 
+  /* ------------------------------------------------------------------------
+   *  화면별 머리 정보 — 히어로 제목·아이콘·단계 번호
+   *  제목은 일부러 '질문'이나 '한 줄 주장'으로 적었습니다. 멀리서 제목만
+   *  읽어도 그 화면이 무엇을 묻는지 알 수 있게 하려는 것입니다.
+   * ----------------------------------------------------------------------*/
+  const META = {
+    home:     { n: 0, name: '시작', icon: 'home', title: 'AI는 내일 주가를<br><em>맞힐 수 있을까?</em>' },
+    models:   { n: 1, name: '모델 도감', icon: 'models', title: '<em>30개</em> 모델을<br>소개합니다' },
+    universe: { n: 2, name: '종목 선정', icon: 'universe', title: '어떤 종목으로<br><em>시험</em>을 볼까?' },
+    lab:      { n: 3, name: '학습 실험실', icon: 'lab', title: '똑같은 조건에서<br><em>한꺼번에</em> 학습' },
+    trade:    { n: 4, name: '모의투자', icon: 'trade', title: '잘 맞히면<br><em>돈도 벌까?</em>' },
+    regime:   { n: 5, name: '국면 분석', icon: 'regime', title: '시장 <em>날씨</em>가 바뀌면<br>순위도 바뀔까?' },
+    score:    { n: 6, name: '종합 점수표', icon: 'score', title: '<em>기준선</em>을 넘은<br>모델이 있을까?' },
+    learn:    { n: 7, name: '배우기', icon: 'learn', title: '막히면<br><em>여기서</em> 배우기' },
+    guide:    { n: 0, name: '사용설명서', icon: 'guide', title: '<em>사용설명서</em>' }
+  };
+  App.META = META;
+
+  App.icon = function (name) { return (root.ICON && root.ICON[name]) || ''; };
+
   App.go = function (id) {
     if (!App.screens[id]) return;
     if (App.closePanel) App.closePanel();   // 화면을 옮기면 팝업은 닫습니다
     App.screen = id;
+    document.body.setAttribute('data-screen', id);
     // 사용설명서는 내비에 따로 없는 화면입니다. 아무 탭도 안 켜져 있으면
     // "내가 어디 있는 거지"가 되므로, 들어온 곳인 '0 시작'을 켜 둡니다.
     const navId = (id === 'guide') ? 'home' : id;
@@ -37,7 +58,152 @@
       console.error(e);
     }
     try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    // 화면이 바뀔 때 카드들이 아래에서 차례로 떠오릅니다
+    host.classList.remove('enter');
+    void host.offsetWidth;
+    host.classList.add('enter');
+    App.animate(host);
     setTimeout(function () { C.redrawAll(); }, 30);
+  };
+
+  /* ------------------------------------------------------------------------
+   *  움직임 — 숫자 카운트업, 스크롤하면 떠오르기
+   *  보이는 순간에 한 번만 움직입니다. 발표자가 스크롤을 내리면 그때
+   *  숫자가 올라가서 청중의 눈이 자연스럽게 그쪽으로 갑니다.
+   * ----------------------------------------------------------------------*/
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function fmtCount(v, el) {
+    const dec = +(el.dataset.dec || 0);
+    const s = v.toFixed(dec);
+    return el.dataset.sep ? Number(s).toLocaleString('ko-KR', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : s;
+  }
+  function runCount(el) {
+    if (el.__done) return;
+    el.__done = true;
+    const to = parseFloat(el.dataset.to);
+    if (!isFinite(to) || reduceMotion) { el.textContent = isFinite(to) ? fmtCount(to, el) : el.textContent; return; }
+    const from = parseFloat(el.dataset.from || 0), dur = 1300, t0 = performance.now();
+    const step = function (t) {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmtCount(from + (to - from) * e, el);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  let io = null;
+  App.animate = function (scope) {
+    const items = (scope || document).querySelectorAll('.cnt, .reveal');
+    if (!('IntersectionObserver' in window)) {
+      items.forEach(function (el) { el.classList.add('in'); if (el.classList.contains('cnt')) runCount(el); });
+      return;
+    }
+    if (!io) {
+      io = new IntersectionObserver(function (ents) {
+        ents.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          const el = en.target;
+          if (el.classList.contains('cnt')) runCount(el);
+          el.classList.add('in');
+          io.unobserve(el);
+        });
+      }, { threshold: 0.15 });
+    }
+    items.forEach(function (el) { io.observe(el); });
+  };
+
+  // 셀 수 있는 숫자 하나 (카운트업)
+  App.count = function (to, opt) {
+    opt = opt || {};
+    const s = U.el('span', 'cnt', isFinite(to) ? '0' : String(to));
+    if (isFinite(to)) {
+      s.dataset.to = to;
+      if (opt.dec) s.dataset.dec = opt.dec;
+      if (opt.sep) s.dataset.sep = '1';
+      if (opt.from !== undefined) s.dataset.from = opt.from;
+    }
+    return s;
+  };
+
+  /* ------------------------------------------------------------------------
+   *  히어로 — 화면 첫머리. 큰 질문 + 한 문장 + 움직이는 그림
+   *    opt = { lead, more, actions:[{text, primary, onClick, href, icon}], title }
+   * ----------------------------------------------------------------------*/
+  App.hero = function (opt) {
+    opt = opt || {};
+    const id = opt.screen || App.screen || 'home';
+    const m = META[id] || META.home;
+    const h = U.el('section', 'hero');
+    const tx = U.el('div', 'hero-txt');
+
+    const tag = U.el('span', 'hero-tag');
+    tag.innerHTML = '<i class="ic">' + App.icon(m.icon) + '</i>' +
+      (id === 'home' || id === 'guide' ? '' : 'STEP ' + m.n + ' · ') + U.escape(m.name);
+    tx.appendChild(tag);
+
+    const t = U.el('h1', 'hero-title');
+    t.innerHTML = opt.title || m.title;
+    tx.appendChild(t);
+
+    if (opt.lead) {
+      const l = U.el('p', 'hero-lead');
+      l.innerHTML = opt.lead;
+      tx.appendChild(l);
+    }
+    if (opt.more) {
+      const d = U.el('details', 'hero-more');
+      d.innerHTML = '<summary>' + (opt.moreLabel || '왜 그런가요?') + '</summary><p>' + opt.more + '</p>';
+      tx.appendChild(d);
+    }
+    if (opt.actions && opt.actions.length) {
+      const a = U.el('div', 'hero-actions');
+      opt.actions.forEach(function (it) {
+        const b = U.el(it.href ? 'a' : 'button', 'btn big' + (it.primary ? ' primary go' : ''));
+        b.innerHTML = U.escape(it.text) + (it.primary ? ' →' : '');
+        if (it.href) b.href = it.href;
+        if (it.onClick) b.addEventListener('click', it.onClick);
+        a.appendChild(b);
+      });
+      tx.appendChild(a);
+    }
+    h.appendChild(tx);
+
+    const art = U.el('div', 'hero-art');
+    if (root.ART && root.ART[id]) art.innerHTML = root.ART[id]();
+    h.appendChild(art);
+    return h;
+  };
+
+  /* ------------------------------------------------------------------------
+   *  큰 숫자 줄 — 멀리서도 읽히는 핵심 수치 서너 개
+   *    items = [{ k, v(숫자 또는 글자), unit, d, icon, color, dec, sep }]
+   * ----------------------------------------------------------------------*/
+  App.bigstats = function (items) {
+    const g = U.el('div', 'bigstats');
+    items.forEach(function (it, i) {
+      const c = U.el('div', 'bigstat reveal');
+      c.style.setProperty('--d', (i * 0.08) + 's');
+      if (it.color) c.style.setProperty('--c', it.color);
+      const k = U.el('div', 'bk');
+      k.innerHTML = (it.icon ? '<i class="ic">' + App.icon(it.icon) + '</i>' : '') + U.escape(it.k);
+      c.appendChild(k);
+      const v = U.el('div', 'bv' + (it.cls ? ' ' + it.cls : ''));
+      if (typeof it.v === 'number' && isFinite(it.v)) v.appendChild(App.count(it.v, { dec: it.dec, sep: it.sep }));
+      else v.appendChild(document.createTextNode(it.v === undefined || it.v === null ? '—' : String(it.v)));
+      if (it.unit) { const u = U.el('small', '', it.unit); v.appendChild(u); }
+      c.appendChild(v);
+      if (it.d) { const d = U.el('div', 'bd'); d.innerHTML = it.d; c.appendChild(d); }
+      g.appendChild(c);
+    });
+    return g;
+  };
+
+  // 섹션 제목 — 패널 묶음 위에 크게
+  App.sect = function (title, sub) {
+    const h = U.el('div', 'sect-h');
+    h.innerHTML = '<h2>' + title + '</h2>' + (sub ? '<p>' + sub + '</p>' : '');
+    return h;
   };
 
   /* ------------------------------------------------------------------------
@@ -88,7 +254,8 @@
     // 버튼은 제목 줄 오른쪽이 아니라 패널 맨 아래에 가로로 깝니다. 패널에
     // 이어 붙은 띠처럼 보여서 "여기를 누르면 더 있다"가 바로 읽힙니다.
     const bar = U.el('div', 'detail-bar');
-    const btn = U.el('button', 'detail-btn', '자세히 보기 ⤢');
+    const btn = U.el('button', 'detail-btn');
+    btn.innerHTML = '자세히 보기 <i class="ic">' + App.icon('expand') + '</i>';
     btn.title = '팝업으로 크게 보기 (Esc로 닫기)';
     btn.addEventListener('click', function (ev) { ev.stopPropagation(); App.openPanel(p); });
     bar.appendChild(btn);
@@ -137,9 +304,10 @@
     const g = U.el('div', 'launcher');
     items.forEach(function (it) {
       const b = U.el('button', 'launch');
+      if (it.icon) { const ic = U.el('div', 'lic'); ic.innerHTML = App.icon(it.icon); b.appendChild(ic); }
       const t = U.el('div', 'lt'); t.innerHTML = it.title; b.appendChild(t);
       if (it.sub) { const s2 = U.el('div', 'ls'); s2.innerHTML = it.sub; b.appendChild(s2); }
-      b.appendChild(U.el('div', 'lgo', '자세히 보기 ⤢'));
+      b.appendChild(U.el('div', 'lgo', '크게 열어 보기'));
       b.addEventListener('click', it.onClick);
       g.appendChild(b);
     });
@@ -318,19 +486,9 @@
   };
 
   // ③ 화면 첫머리: "이 화면에서 알게 되는 것" 한 문장
+  //    지금은 히어로(큰 질문 + 그림)로 그립니다. 긴 설명은 접어 둡니다.
   App.intro = function (oneLine, detail) {
-    const d = U.el('div', 'intro');
-    const h = U.el('div', 'intro-k', '이 화면에서 알게 되는 것');
-    d.appendChild(h);
-    const p = U.el('div', 'intro-v');
-    p.innerHTML = oneLine;
-    d.appendChild(p);
-    if (detail) {
-      const s = U.el('div', 'intro-d');
-      s.innerHTML = detail;
-      d.appendChild(s);
-    }
-    return d;
+    return App.hero({ lead: oneLine, more: detail });
   };
 
   // ④ 방향 표시: 숫자 옆에 "높을수록 좋음/낮을수록 좋음"
@@ -465,7 +623,35 @@
   /* ------------------------------------------------------------------------
    *  시작
    * ----------------------------------------------------------------------*/
+  /* ------------------------------------------------------------------------
+   *  글자 크기 — 보통 / 크게 / 아주 크게
+   *  뿌리 글자 크기 하나만 바꾸면 rem 으로 된 화면 전체와 차트 글자가 함께
+   *  커집니다. 고른 값은 이 브라우저에 기억해 둡니다(발표장에서 한 번만).
+   * ----------------------------------------------------------------------*/
+  App.setSize = function (sz) {
+    if (['m', 'l', 'xl'].indexOf(sz) < 0) sz = 'l';
+    document.documentElement.setAttribute('data-size', sz);
+    $$('#fontsize button').forEach(function (b) { b.classList.toggle('on', b.dataset.size === sz); });
+    try { localStorage.setItem('ql-size', sz); } catch (e) {}
+    setTimeout(function () { C.redrawAll(); }, 30);
+  };
+
   App.boot = function () {
+    let sz = 'l';
+    try { sz = localStorage.getItem('ql-size') || 'l'; } catch (e) {}
+    App.setSize(sz);
+    $$('#fontsize button').forEach(function (b) {
+      b.addEventListener('click', function () { App.setSize(b.dataset.size); });
+    });
+    $$('.ic[data-ic]').forEach(function (i) { i.innerHTML = App.icon(i.dataset.ic); });
+    // 주소 끝(#lab 등)을 바꿔도 그 화면으로 갑니다
+    window.addEventListener('hashchange', function () {
+      const h = (location.hash || '').replace('#', '');
+      if (h && h !== App.screen && App.screens[h]) App.go(h);
+    });
+    const logo = $('#logo');
+    if (logo) logo.addEventListener('click', function () { App.go('home'); });
+
     $$('.step').forEach(function (b) {
       b.addEventListener('click', function () { App.go(b.dataset.screen); });
     });

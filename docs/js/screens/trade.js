@@ -66,15 +66,15 @@
       color: C.mutedColor(), dash: [5, 4], width: 2 });
 
     const cv = U.el('canvas');
-    cv.style.height = '360px';
+    cv.style.height = '26rem';
     p1.body.appendChild(cv);
     p1.body.appendChild(C.legend(series.map(function (s) {
       return { name: s.name, color: s.color, dash: s.dash };
     })));
     p1.body.appendChild(App.note(
       '회색 점선이 <b>아무것도 안 하고 그냥 들고 있었을 때</b>입니다. ' +
-      '이 선을 넘지 못하면 그 모델은 존재할 이유가 없습니다 — 아무 일도 안 하는 쪽이 ' +
-      '수수료도 안 들고 마음도 편하니까요.'));
+      '중간에 점선을 앞서는 구간이 있어도, <b>끝에서 점선 아래</b>라면 아무것도 안 한 쪽이 더 번 것입니다. ' +
+      '아무 일도 안 하는 쪽이 수수료도 안 들고 마음도 편하니까요.'));
     p1.body.appendChild(App.note(
       '<b>다섯 겹의 시험 구간을 이어 붙인 곡선입니다.</b> 각 구간은 그 앞의 과거로만 학습한 ' +
       '모델이 만든 것이라, 실제로 그때그때 굴렸다면 이랬을 것이라는 뜻에 가깝습니다.'));
@@ -173,14 +173,32 @@
     /* --- 버튼으로 열기 --------------------------------------------------
      *  그래프와 표를 한 화면에 모두 펼쳐 두면 강의실에서는 아무것도 읽히지
      *  않습니다. 버튼만 깔아 두고 하나씩 팝업으로 띄웁니다. */
+    /* --- 한눈에 -------------------------------------------------------- */
+    const bhCum = cumOf(bh), bhTot = bhCum[bhCum.length - 1] - 1;
+    const ai = dir.filter(function (r) { return !r.baseline && r.agg && r.agg.total; });
+    let top = ai[0];
+    ai.forEach(function (r) { if (r.agg.total.mean > top.agg.total.mean) top = r; });
+    const beat = ai.filter(function (r) { return r.agg.total.mean > bhTot; }).length;
+    const man = function (tot) { return Math.round(CAPITAL * (1 + tot) / 1e4); };
+    host.appendChild(App.sect('1,000만 원으로 시작했다면', run.config.ticker + ' · 거래비용 편도 ' +
+      (run.config.costBps / 100).toFixed(2) + '% 반영'));
+    host.appendChild(App.bigstats([
+      { k: '그냥 사서 들고 있기', v: man(bhTot), unit: '만 원', sep: true, icon: 'coin', color: '#64748b',
+        d: '자산곡선의 회색 점선' },
+      { k: 'AI 중 1등', v: top ? man(top.agg.total.mean) : NaN, unit: '만 원', sep: true, icon: 'trade', color: '#c2410c',
+        d: top ? U.escape(top.name) : '—' },
+      { k: '끝까지 점선을 이긴 모델', v: beat, unit: '/ ' + ai.length, icon: 'flag',
+        color: beat ? '#047857' : '#c62828', d: '중간에 앞선 것은 치지 않습니다' }
+    ]));
+
     host.appendChild(App.launcher([
-      { title: '자산곡선',
+      { title: '자산곡선', icon: 'chart',
         sub: CAPITAL.toLocaleString('ko-KR') + '원으로 시작했다면 자산이 어떻게 움직였는가',
         onClick: function () { App.openPanel(p1); } },
-      { title: '성과 비교',
+      { title: '성과 비교', icon: 'scale',
         sub: '연수익 · 샤프지수 · 최대낙폭 · 매매 횟수를 모델별로',
         onClick: function () { App.openPanel(p2); } },
-      { title: '거래비용을 바꾸면',
+      { title: '거래비용을 바꾸면', icon: 'coin',
         sub: '편도 0%에서 0.50%까지, 비용만 다시 물려 계산',
         onClick: function () { App.openPanel(p3); } }
     ]));
@@ -207,7 +225,7 @@
       '<b>학습 실험실</b>에서 모델을 골라 돌리고 오시거나, 아래 버튼으로 기본 설정으로 지금 돌릴 수 있습니다.'));
     const row = U.el('div');
     row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-    const b1 = U.el('button', 'btn primary', S.running ? '학습 중…' : '기본 설정으로 지금 돌리기');
+    const b1 = U.el('button', 'btn primary big' + (S.running ? '' : ' go'), S.running ? '학습 중…' : '▶  기본 설정으로 지금 돌리기');
     b1.disabled = S.running;
     b1.addEventListener('click', async function () {
       S.running = true; S.err = null; draw(host);
@@ -257,6 +275,7 @@
     const run = EXP.last;
     if (!run) { host.appendChild(emptyPanel(host)); return; }
     resultPanels(host, run);
+    App.animate(host);
   }
 
   App.register('trade', {

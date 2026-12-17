@@ -30,16 +30,27 @@
     };
   }
 
+  /*  글자 배율 — 화면 글자 크기(뿌리 font-size)를 따라 차트 전체를 키웁니다.
+   *  차트는 '논리 크기'(실제 크기 ÷ k)로 그리고 캔버스 변환으로 k배 늘립니다.
+   *  그러면 글자·여백·선 굵기가 한꺼번에 커져서 눈금 글자가 잘리지 않습니다.
+   *  마우스 좌표도 같은 k로 나눠야 십자선이 제자리에 옵니다(canvas.__k). */
+  function scaleK() {
+    const fs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 15;
+    return Math.max(1, Math.min(1.7, fs / 14));
+  }
   function setup(canvas) {
     const dpr = window.devicePixelRatio || 1;
+    const k = scaleK();
+    canvas.__k = k;
     const rect = canvas.getBoundingClientRect();
-    const w = Math.max(240, rect.width), h = Math.max(120, rect.height || canvas.clientHeight || 240);
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+    const W0 = Math.max(240, rect.width), H0 = Math.max(120, rect.height || canvas.clientHeight || 240);
+    canvas.width = Math.round(W0 * dpr);
+    canvas.height = Math.round(H0 * dpr);
     const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
+    const w = W0 / k, h = H0 / k;
     ctx.clearRect(0, 0, w, h);
-    ctx.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", sans-serif';
     return { ctx: ctx, w: w, h: h };
   }
 
@@ -199,7 +210,7 @@
         const c = canvas.__chart;
         if (!c || !canvas.__opt) return;
         const rect = canvas.getBoundingClientRect();
-        const mx = ev.clientX - rect.left;
+        const mx = (ev.clientX - rect.left) / (canvas.__k || 1);
         let i = Math.round((mx - c.padL) / (c.W || 1) * (c.n - 1));
         i = U.clamp(i, 0, c.n - 1);
         const o = canvas.__opt;

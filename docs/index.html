@@ -10,7 +10,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>AI MODEL LAB — 나스닥 AI 모델 비교</title>
 <meta name="description" content="여러 AI 모델로 나스닥 주가를 예측·모의투자해 보고, 어떤 모델이 어떤 상황에 적합한지 점수로 비교하는 교육용 사이트.">
-<meta name="theme-color" content="#0f1218">
+<meta name="theme-color" content="#4f46e5">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://doooh23.github.io/ai-model-web-dev/">
 <meta property="og:title" content="AI MODEL LAB — 나스닥 AI 모델 비교">
@@ -23,37 +23,41 @@
 
 <div class="shell">
 
-  <!-- 왼쪽 세로 내비게이션. 0→7 학습 순서가 위에서 아래로 흐릅니다. -->
-  <aside class="side">
-    <nav class="steps" id="nav" aria-label="학습 단계">
-      <span class="step-grp">시작</span>
-      <button class="step on" data-screen="home"><b>0</b><span>시작</span></button>
+  <!-- 위쪽 내비게이션. 0→7 학습 순서가 왼쪽에서 오른쪽으로 흐릅니다. -->
+  <header class="topnav">
+    <div class="topnav-in">
+      <button class="logo" id="logo" type="button" aria-label="처음 화면으로">
+        <span class="logo-mark">AI</span>
+        <span class="logo-t">AI MODEL LAB<small>나스닥 AI 모델 비교 실험실</small></span>
+      </button>
 
-      <span class="step-grp">준비</span>
-      <button class="step" data-screen="models"><b>1</b><span>모델 도감</span></button>
-      <button class="step" data-screen="universe"><b>2</b><span>종목 선정</span></button>
+      <nav class="steps" id="nav" aria-label="학습 단계">
+        <button class="step on" data-screen="home"><i class="ic" data-ic="home"></i><span>시작</span></button>
+        <button class="step" data-screen="models"><b>1</b><span>모델 도감</span></button>
+        <button class="step" data-screen="universe"><b>2</b><span>종목 선정</span></button>
+        <button class="step" data-screen="lab"><b>3</b><span>학습 실험실</span></button>
+        <button class="step" data-screen="trade"><b>4</b><span>모의투자</span></button>
+        <button class="step" data-screen="regime"><b>5</b><span>국면 분석</span></button>
+        <button class="step" data-screen="score"><b>6</b><span>종합 점수표</span></button>
+        <button class="step" data-screen="learn"><b>7</b><span>배우기</span></button>
+      </nav>
 
-      <span class="step-grp">실험</span>
-      <button class="step" data-screen="lab"><b>3</b><span>학습 실험실</span></button>
-      <button class="step" data-screen="trade"><b>4</b><span>모의투자</span></button>
-      <button class="step" data-screen="regime"><b>5</b><span>국면 분석</span></button>
-
-      <span class="step-grp">결론</span>
-      <button class="step" data-screen="score"><b>6</b><span>종합 점수표</span></button>
-      <button class="step" data-screen="learn"><b>7</b><span>배우기</span></button>
-    </nav>
-  </aside>
+      <div class="fontsize" id="fontsize" role="group" aria-label="글자 크기">
+        <span>글자</span>
+        <button type="button" data-size="m" title="보통">가</button>
+        <button type="button" data-size="l" title="크게">가</button>
+        <button type="button" data-size="xl" title="아주 크게 (발표용)">가</button>
+      </div>
+    </div>
+  </header>
 
   <div class="main">
-    <header class="topbar">
-      <div class="mast-meta" id="mastmeta"></div>
-    </header>
-
     <main class="page" id="main">
       <div class="wrap">
+        <div class="mast-meta" id="mastmeta"></div>
         <div id="boot">
           <span class="spinner"></span>
-          <span class="small" style="margin-left:9px">시장 데이터를 불러오는 중…</span>
+          <span>시장 데이터를 불러오는 중…</span>
         </div>
         <div id="stephint"></div>
         <div id="screen"></div>
@@ -69,6 +73,8 @@
 
 <!-- 공통 도구 -->
 <script src="js/core/util.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/art.js"></script>
 <script src="js/core/metrics.js"></script>
 <script src="js/core/charts.js"></script>
 <script src="js/core/ml.js"></script>

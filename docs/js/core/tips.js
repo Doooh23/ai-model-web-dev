@@ -78,12 +78,17 @@
   function skip(node) {
     for (let el = node.parentNode; el && el.nodeType === 1; el = el.parentNode) {
       if (SKIP_TAG[el.tagName]) return true;
+      // 그림(SVG) 속 글자는 건드리지 않습니다 — span 을 끼우면 그림에서 글자가 사라집니다
+      if (el.namespaceURI === 'http://www.w3.org/2000/svg') return true;
       // 패널 제목과 범례는 건드리지 않습니다. 화면의 뼈대라서 밑줄이 그이면
       // 글이 아니라 장식처럼 보이고, 정작 본문의 밑줄이 묻힙니다.
       if (el.classList && (el.classList.contains('term') ||
         el.classList.contains('no-term') || el.classList.contains('md-toc') ||
         el.classList.contains('panel-title') || el.classList.contains('legend') ||
-        el.classList.contains('intro-k'))) return true;
+        el.classList.contains('intro-k') || el.classList.contains('hero-title') || el.classList.contains('hero-lead') ||
+        el.classList.contains('hero-tag') || el.classList.contains('bk') || el.classList.contains('bd') ||
+        el.classList.contains('sect-h') || el.classList.contains('mini') || el.classList.contains('chips') ||
+        el.classList.contains('card-top') || el.classList.contains('jcard') || el.classList.contains('launch'))) return true;
     }
     return false;
   }

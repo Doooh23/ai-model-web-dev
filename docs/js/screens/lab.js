@@ -200,7 +200,7 @@
 
     const btnRow = U.el('div');
     btnRow.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
-    const runBtn = U.el('button', 'btn primary', S.running ? '학습 중…' : '같은 조건으로 일괄 학습');
+    const runBtn = U.el('button', 'btn primary big' + (S.running ? '' : ' go'), S.running ? '학습 중…' : '▶  같은 조건으로 일괄 학습');
     runBtn.disabled = S.running || !total;
     runBtn.addEventListener('click', function () { runAll(host); });
     btnRow.appendChild(runBtn);
@@ -272,6 +272,34 @@
     }
     S.running = false;
     draw(host);
+  }
+
+  /* ------------------------------------------------------------------------
+   *  결과 한눈에 — 멀리서도 읽히는 숫자 네 개
+   * ----------------------------------------------------------------------*/
+  function resultStats(run) {
+    const dir = run.results.filter(function (r) { return r.task === 'direction' && !r.baseline && r.agg && r.agg.auc; });
+    if (!dir.length) return null;
+    let best = dir[0], above = 0, sig = 0;
+    dir.forEach(function (r) {
+      const a = r.agg.auc.mean;
+      if (a > best.agg.auc.mean) best = r;
+      if (a > 0.5) above++;
+      let nPos = 0, nAll = 0;
+      r.folds.forEach(function (f) { nAll += f.n; nPos += Math.round(f.n * f.posRate); });
+      const t = root.SCORE.aucTest(a, nPos, nAll - nPos);
+      if (isFinite(t.p) && t.p < 0.05 && a > 0.5) sig++;
+    });
+    return App.bigstats([
+      { k: '학습한 모델', v: dir.length, unit: '개', icon: 'cpu', color: '#0f766e',
+        d: '기준선은 따로 자동 추가' },
+      { k: '가장 잘 맞힌 AUC', v: best.agg.auc.mean, dec: 3, icon: 'score', color: '#4f46e5',
+        d: U.escape(best.name) + ' · 0.5 = 찍기' },
+      { k: '찍기(0.5)보다 나은 모델', v: above, unit: '/ ' + dir.length, icon: 'chart',
+        color: above ? '#047857' : '#c62828', d: '0.5를 넘어야 구별을 한 것' },
+      { k: '우연이 아니라고 인정', v: sig, unit: '개', icon: 'shield', color: sig ? '#047857' : '#c62828',
+        d: 'p값 0.05 미만만 합격' }
+    ]);
   }
 
   /* ------------------------------------------------------------------------
@@ -356,7 +384,7 @@
       const box = U.el('div');
       box.style.cssText = 'margin-top:6px';
       const cv = U.el('canvas');
-      cv.style.height = '320px';
+      cv.style.height = '24rem';
       box.appendChild(cv);
       box.appendChild(C.legend(legend));
       box.appendChild(App.note('점선(대각선)이 <b>실력 없음</b>입니다. 선이 점선 위로 ' +
@@ -481,6 +509,9 @@
 
     const run = EXP.last;
     if (run) {
+      host.appendChild(App.sect('결과 한눈에', run.config.ticker + ' · 같은 조건에서 나온 성적'));
+      const rs = resultStats(run);
+      if (rs) host.appendChild(rs);
       const dp = dirPanel(run);
       if (dp) host.appendChild(dp);
       const vp = volPanel(run);
@@ -498,6 +529,7 @@
       go.body.appendChild(b);
       host.appendChild(go);
     }
+    App.animate(host);
   }
 
   App.register('lab', {

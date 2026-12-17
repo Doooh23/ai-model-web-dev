@@ -24,10 +24,24 @@
   }
   const INTERP = { '상': 3, '중': 2, '하': 1 };
 
+  //  계열 고유색과 그림을 카드에 입힙니다
+  function paint(el, d) {
+    const f0 = root.FAM.of(d.baseline ? '기준선' : d.family);
+    const g = (d.baseline && root.FAM.base(d.id)) || f0.g;
+    el.style.setProperty('--fc', f0.c);
+    el.style.setProperty('--fc-rgb', root.FAM.rgb(f0.c));
+    return { c: f0.c, g: g };
+  }
+
   function card(d) {
     const c = U.el('div', 'card' + (d.make ? '' : ' soon'));
+    c.dataset.id = d.id;
+    const f = paint(c, d);
 
     const top = U.el('div', 'card-top');
+    const gl = U.el('span', 'card-glyph');
+    gl.innerHTML = f.g;
+    top.appendChild(gl);
     top.appendChild(U.el('span', 'card-name', d.name));
     top.appendChild(App.modelBadge(d));
     if (d.baseline) top.appendChild(App.badge('기준선', 'badge-base'));
@@ -44,10 +58,10 @@
 
     const pc = U.el('div', 'card-pc');
     const good = U.el('div');
-    good.innerHTML = '<div class="h good">잘하는 것</div><ul>' +
+    good.innerHTML = '<div class="h good">✓ 잘하는 것</div><ul>' +
       d.pros.map(function (x) { return '<li>' + U.escape(x) + '</li>'; }).join('') + '</ul>';
     const bad = U.el('div');
-    bad.innerHTML = '<div class="h bad">못하는 것</div><ul>' +
+    bad.innerHTML = '<div class="h bad">✗ 못하는 것</div><ul>' +
       d.cons.map(function (x) { return '<li>' + U.escape(x) + '</li>'; }).join('') + '</ul>';
     pc.appendChild(good); pc.appendChild(bad);
     c.appendChild(pc);
@@ -62,19 +76,56 @@
     return c;
   }
 
+  //  접힌 상태에서 보이는 작은 타일 — 그림 + 이름 + 계열
+  function minis(arr, p) {
+    const g = U.el('div', 'minis');
+    arr.forEach(function (d, i) {
+      const b = U.el('button', 'mini reveal');
+      b.style.setProperty('--d', (i * 0.03) + 's');
+      const f = paint(b, d);
+      b.innerHTML = '<span class="card-glyph">' + f.g + '</span><span class="mt"><b>' + U.escape(d.name) +
+        '</b><small>' + U.escape(d.baseline ? '기준선' : d.family) + '</small></span>';
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        App.openPanel(p);
+        // 누른 모델 카드로 바로 내려가 잠깐 강조합니다
+        setTimeout(function () {
+          const c = p.body.querySelector('.card[data-id="' + d.id + '"]');
+          if (!c) return;
+          c.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          c.classList.add('flash');
+          setTimeout(function () { c.classList.remove('flash'); }, 1800);
+        }, 80);
+      });
+      g.appendChild(b);
+    });
+    return g;
+  }
+
   function draw(host) {
     host.innerHTML = '';
 
     host.appendChild(App.intro(
-      '비교에 들어가는 모델들이 <b>각각 어떤 원리로 답을 내는지</b>, 그리고 왜 이 모델들을 골랐는지 알게 됩니다.',
+      '모델마다 <b>답을 내는 방식</b>이 다릅니다. 이름 대신 <b>그림</b>으로 기억하세요.',
       '모델 이름을 외울 필요는 없습니다. "이 모델은 무엇에 비유되는가" 한 줄씩만 기억하면 ' +
-      '나중에 성적표를 볼 때 결과가 납득이 갑니다.'
+      '나중에 성적표를 볼 때 결과가 납득이 갑니다. 타일을 누르면 설명 카드가 크게 열립니다.'
     ));
+    const all = REG.list({});
+    host.appendChild(App.bigstats([
+      { k: '실시간 학습', v: all.filter(function (d) { return d.exec !== 'pre' && !d.baseline; }).length, unit: '개',
+        icon: 'cpu', color: '#047857', d: '이 자리에서 버튼 하나로 학습' },
+      { k: '사전 학습 (딥러닝)', v: all.filter(function (d) { return d.exec === 'pre'; }).length, unit: '개',
+        icon: 'data', color: '#4338ca', d: '무거워서 파이썬으로 미리 학습' },
+      { k: '기준선', v: all.filter(function (d) { return d.baseline; }).length, unit: '개',
+        icon: 'flag', color: '#a15c00', d: '이걸 못 이기면 쓸모가 없다' },
+      { k: '모델 계열', v: Object.keys(all.reduce(function (o, d) { if (!d.baseline) o[d.family] = 1; return o; }, {})).length,
+        unit: '가지', icon: 'models', color: '#7c3aed', d: '선형부터 어텐션까지' }
+    ]));
 
     /* --- 과제 고르기 ------------------------------------------------------ */
     const nav = App.panel('무엇을 예측하는 문제인가', { tight: true });
     const segWrap = U.el('div');
-    segWrap.style.padding = '10px 12px';
+    segWrap.style.padding = '1.1rem 1.5rem 1.3rem';
     const seg = U.el('div', 'seg');
     ['direction', 'volatility', 'regime'].forEach(function (k) {
       const t = REG.TASKS[k];
@@ -85,7 +136,7 @@
     segWrap.appendChild(seg);
     const t = REG.TASKS[S.task];
     const about = U.el('div', 'small');
-    about.style.marginTop = '9px';
+    about.style.marginTop = '.9rem';
     about.innerHTML = t.about + ' <span class="tiny">· 모델이 내놓는 값: ' + U.escape(t.output) +
       ' · 채점 지표: ' + U.escape(t.metric) + '</span>';
     segWrap.appendChild(about);
@@ -101,8 +152,9 @@
     function section(title, sub, arr) {
       if (!arr.length) return;
       const p = App.panel(title, { sub: sub });
-      // 접힌 상태에서도 어떤 모델이 들었는지는 보이게 이름만 깔아 둡니다.
-      App.setPreview(p, App.chips(arr.map(function (d) { return d.name; })));
+      // 접힌 상태에서도 어떤 모델이 들었는지 그림과 이름으로 보이게 합니다.
+      // 타일을 누르면 그 모델 설명 카드가 팝업으로 뜹니다.
+      App.setPreview(p, minis(arr, p));
       const g = U.el('div', 'cards');
       arr.forEach(function (d) { g.appendChild(card(d)); });
       p.body.appendChild(g);

@@ -21,7 +21,7 @@
   function draw(host) {
     host.innerHTML = '';
     host.appendChild(App.intro(
-      '실험에 쓸 종목을 <b>어떤 근거로</b> 골랐는지 표로 확인합니다.',
+      '사람이 고르지 않았습니다. <b>기준</b>을 먼저 정하고, 기준이 종목을 골랐습니다.',
       '"이 종목으로 해 봤더니 잘 나왔어요"는 아무것도 증명하지 않습니다. 잘 나온 종목을 ' +
       '골랐기 때문일 수 있으니까요. 그래서 기준을 먼저 정하고, 그 기준이 종목을 고르게 했습니다.'
     ));
@@ -29,6 +29,12 @@
     if (!DATA.state.ready) return;
     const sel = UNIV.selected();
     const R = sel.rule;
+
+    host.appendChild(App.bigstats([
+      { k: '나스닥 전체', v: sel.nAll, unit: '개', icon: 'building', color: '#0369a1', d: '지금 데이터에 있는 종목' },
+      { k: '기간·결측 통과', v: sel.nPool, unit: '개', icon: 'check', color: '#0891b2', d: '①②번 기준을 통과' },
+      { k: '최종 선정', v: sel.picked.length, unit: '개', icon: 'flag', color: '#047857', d: '업종이 고르게 섞이도록' }
+    ]));
 
     /* --- 기준 ---------------------------------------------------------- */
     const p0 = App.panel('선정 기준', { sub: '사람은 기준만 정하고 손을 뗍니다' });
@@ -164,6 +170,7 @@
     b.addEventListener('click', function () { App.go('lab'); });
     p3.body.appendChild(b);
     host.appendChild(p3);
+    App.animate(host);
   }
 
   let hostRef = null;

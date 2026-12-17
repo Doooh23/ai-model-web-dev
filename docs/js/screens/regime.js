@@ -14,7 +14,7 @@
   'use strict';
   const U = root.U, C = root.C, M = root.M, App = root.App, EXP = root.EXP, REG = root.REG;
 
-  const COLORS = ['#3fcf8e', '#9aa4b4', '#ff7166'];   // 상승 / 횡보 / 고변동 (어두운 배경용)
+  const COLORS = ['#059669', '#64748b', '#dc2626'];   // 상승 / 횡보 / 고변동 (밝은 배경용)
   const S = { running: false, err: null, prog: null };
 
   function nameCell(r) {
@@ -93,6 +93,12 @@
    *  화면
    * ----------------------------------------------------------------------*/
   function resultPanels(host, run, A) {
+    /* --- 한눈에: 세 국면이 며칠씩인가 ------------------------------------ */
+    host.appendChild(App.sect('컴퓨터가 스스로 나눈 세 국면', '수익률과 변동성 두 숫자만 보고 나눴습니다'));
+    host.appendChild(App.bigstats(A.summary.map(function (s, i) {
+      return { k: s.name, v: s.n, unit: '일', sep: true, icon: 'regime', color: COLORS[i],
+        d: '시험 기간의 ' + U.pct(s.share, 0) };
+    })));
     /* --- 국면 띠 -------------------------------------------------------- */
     const p1 = App.panel('시장을 셋으로 나누면', {
       sub: 'k-means가 수익률과 변동성 두 축만 보고 스스로 나눈 것입니다'
@@ -101,7 +107,7 @@
       '수익률과 변동성 두 숫자만 주고 <b>k-means</b>가 스스로 나눈 세 국면을 시기별 띠로 그립니다. 코로나도 금리 인상도 알려 주지 않았는데 그 시기가 드러납니다.');
 
     const cv = U.el('canvas');
-    cv.style.height = '86px';
+    cv.style.height = '6.5rem'; cv.dataset.fixed = '1';
     p1.body.appendChild(cv);
     p1.body.appendChild(C.legend(A.summary.map(function (s, i) {
       return { name: s.name + ' (' + s.n + '일)', color: COLORS[i] };
@@ -123,9 +129,7 @@
 
     /* --- 국면 요약 ------------------------------------------------------ */
     const p2 = App.panel('국면별 성격', { sub: '이름은 미리 정한 것이 아니라 실제 평균을 보고 붙였습니다' });
-    App.setPreview(p2, App.chips(A.summary.map(function (s) {
-      return s.name + ' ' + U.comma(s.n) + '일';
-    })));
+    App.summary(p2, '세 국면의 <b>평균 수익률 · 변동성 · 상승일 비율</b>을 표 하나로 나란히 놓고 비교합니다.');
     const rows = A.summary.map(function (s, i) {
       const dot = '<span class="legend-dot" style="background:' + COLORS[i] + ';display:inline-block;margin-right:6px"></span>';
       return [
@@ -330,6 +334,7 @@
     const A = run ? analyze(run) : null;
     if (!A) { host.appendChild(startPanel(host, !!run)); return; }
     resultPanels(host, run, A);
+    App.animate(host);
   }
 
   App.register('regime', {

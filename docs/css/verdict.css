@@ -434,3 +434,9 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .dot   { stroke: var(--surface); stroke-width: 2; }
 .dot.a { fill: var(--ink-3); }        /* 학습 구간 — 참고 */
 .dot.b { fill: var(--accent); }       /* 시험 구간 — 실제로 재는 값 */
+
+/* 발표용 — 큰 화면(스탠바이미 1920×1080 등)에서는 페이지 전체를 1.3배로 키웁니다.
+   이 페이지는 px 단위로 짜여 있어서, 글자 하나하나를 고치는 대신 배율로 키웁니다. */
+@media (min-width: 1600px) {
+  body { zoom: 1.3; }
+}

@@ -151,7 +151,7 @@
       const grid = U.el('div', 'grid g-1-2');
       const cvBox = U.el('div');
       const cv = U.el('canvas');
-      cv.style.height = '300px';
+      cv.style.height = '22rem';
       cvBox.appendChild(cv);
       const series = pick.map(function (r, i) {
         return { name: r.name, color: C.seriesColor(i),
@@ -425,7 +425,7 @@
     hostRef = host;
     host.innerHTML = '';
     host.appendChild(App.intro(
-      '네 개의 축으로 모델에 점수를 매기고, <b>가중치를 직접 바꿔 가며</b> 순위가 어떻게 흔들리는지 봅니다.',
+      '기준선을 <b>0점</b>으로 놓고 네 가지 축으로 채점합니다. <b>가중치를 바꾸면</b> 순위가 흔들립니다.',
       '점수표는 "왜 그 지표?", "왜 그 가중치?", "우연 아냐?" 세 가지로 공격받습니다. ' +
       '이 화면은 그 셋에 답하는 구역을 하나씩 갖고 있습니다.'
     ));
@@ -437,10 +437,25 @@
 
     host.appendChild(fairPanel(run));
 
-    const resultsBox = U.el('div');
+    const resultsBox = U.el('div', 'stack');
     const render = function () {
       resultsBox.innerHTML = '';
       const table = SCORE.build(run, weights());
+      // 한눈에 — 1위, 기준선(0점)을 넘은 수, 통계 검정 통과 수
+      const dirRows = (table.groups.direction || []).filter(function (r) { return !r.baseline; })
+        .slice().sort(function (a, b) { return b.total - a.total; });
+      if (dirRows.length) {
+        const plus = dirRows.filter(function (r) { return r.total > 0; }).length;
+        const sig = dirRows.filter(function (r) { return r.stats && r.stats.auc && r.stats.auc.significant; }).length;
+        resultsBox.appendChild(App.bigstats([
+          { k: '방향 예측 종합 1위', v: dirRows[0].total, dec: 1, unit: '점', icon: 'score', color: '#a16207',
+            d: U.escape(dirRows[0].name) + ' · 2위와 ' + (dirRows[1] ? (dirRows[0].total - dirRows[1].total).toFixed(1) : '—') + '점 차' },
+          { k: '총점이 0점(기준)을 넘은 모델', v: plus, unit: '/ ' + dirRows.length, icon: 'flag',
+            color: plus ? '#047857' : '#c62828', d: '나머지는 기준 수준에도 못 미침' },
+          { k: '우연이 아니라고 인정', v: sig, unit: '개', icon: 'shield', color: sig ? '#047857' : '#c62828',
+            d: 'AUC p값 0.05 미만' }
+        ]));
+      }
       ['direction', 'volatility'].forEach(function (task) {
         const g = groupPanel(table, task);
         if (g) resultsBox.appendChild(g);
@@ -455,6 +470,7 @@
     }));
     host.appendChild(resultsBox);
     render();
+    App.animate(host);
   }
 
   App.register('score', {
