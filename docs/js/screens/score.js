@@ -18,13 +18,14 @@
       .sort(function (a, b) { return b.total - a.total; });
   };
   const tag = function (r) { return r.baseline ? '<small class="base">기준선</small>' : ''; };
-  const pts = function (v) { return (v < 0 ? '−' : '') + Math.abs(v).toFixed(1); };
+  const pts = function (v) { return (+v.toFixed(1) < 0 ? '−' : '') + Math.abs(v).toFixed(1); };
+  const PODS = 4;            // 시상대에 서는 최대 수(3위가 동점이면 넷)
 
   const LOOK = { skill: ['check', '얼마나<br>잘 맞혔나'], profit: ['won', '실제로<br>돈이 됐나'],
     stability: ['shield', '여러 번 해도<br>비슷한가'], practical: ['clock', '빠르고<br>설명하기 쉬운가'] };
 
   function how(el) {
-    App.head(el, '기준선과 똑같으면 0점', '잘하면 플러스, 못하면 마이너스. 네 축을 합쳐 총점을 냅니다');
+    App.head(el, '기준선과 똑같으면 0점', '예측력과 투자 성과의 0점입니다. 안정성과 실용성은 따로 채점해, 기준선도 총점을 얻을 수 있습니다');
     const g = App.add(el, '', 'axes4'), w = SCORE.normalizeWeights(weights);
     const sum = SCORE.AXES.reduce(function (s, a) { return s + w[a.id]; }, 0);
     SCORE.AXES.forEach(function (a) {
@@ -33,22 +34,32 @@
     });
   }
 
+  function firstLine(first) {
+    if (first.length > 3) return '종합 공동 1위가 ' + first.length + '종입니다';
+    const names = first.map(function (r) { return App.short(r.id); }).join(', ');
+    const base = first.every(function (r) { return r.baseline; });
+    return '종합 ' + (first.length > 1 ? '공동 ' : '') + '1위는 ' + names + (base ? ', 기준선입니다' : '');
+  }
+  //  점수가 같으면 등수도 단 높이도 같습니다
   function podium(el, run) {
-    const all = ranked(build(run)), top = all.slice(0, 3), SHOW = 6;
-    if (!top.length) { App.head(el, '점수를 매길 모델이 없습니다'); return; }
-    const name = App.short(top[0].id), nBase = all.slice(0, SHOW).filter(function (r) { return r.baseline; }).length;
-    App.head(el, '종합 1위는 ' + name + (top[0].baseline ? ', 기준선입니다' : ''),
-      '방향 예측 ' + all.length + '종의 총점. 상위 ' + SHOW + '위 안에 기준선이 ' + nBase + '종 들어 있습니다');
-    const box = App.add(el, '', 'podium'), ids = all.map(function (r) { return r.id; });
-    [1, 0, 2].forEach(function (i) {
-      const r = top[i];
+    const all = ranked(build(run)), places = SCORE.places(all), SHOW = 6;
+    if (!all.length) { App.head(el, '점수를 매길 모델이 없습니다'); return; }
+    const medal = all.filter(function (_, i) { return places[i] <= 3; }), top = medal.slice(0, PODS);
+    const first = all.filter(function (_, i) { return places[i] === 1; });
+    const nBase = all.slice(0, SHOW).filter(function (r) { return r.baseline; }).length;
+    App.head(el, firstLine(first), '방향 예측 ' + all.length + '종의 총점. 상위 ' + Math.min(SHOW, all.length) + '종 가운데 ' + nBase + '종이 기준선입니다' +
+      (medal.length > PODS ? '. 동점이 많아 ' + PODS + '종만 세웠습니다' : ''));
+    const box = App.add(el, '', 'podium' + (top.length > 3 ? ' four' : '')), ids = all.map(function (r) { return r.id; });
+    [1, 0, 2, 3].forEach(function (i) {
+      const r = top[i], at = places[i];
       if (!r) return;
-      const b = App.add(box, CHAR.svg(r.id, i ? 'flat' : 'wow') + '<span class="pod-in"><b>' + App.short(r.id) + '</b><strong>' +
-        pts(r.total) + '점</strong>' + tag(r) + '</span>', 'pod p' + (i + 1), 'button');
+      const tied = places.filter(function (p) { return p === at; }).length > 1;
+      const b = App.add(box, CHAR.svg(r.id, at === 1 ? 'wow' : 'flat') + '<span class="pod-in"><em>' + (tied ? '공동 ' : '') + at + '위</em><b>' +
+        App.short(r.id) + '</b><strong>' + pts(r.total) + '점</strong>' + tag(r) + '</span>', 'pod p' + at, 'button');
       b.type = 'button';
       b.addEventListener('click', function () { App.card(r.id, ids); });
     });
-    if (top[0].total > 0 && !top[0].baseline) FX.confetti(el);
+    if (first[0].total > 0 && !first.every(function (r) { return r.baseline; })) FX.confetti(el);
   }
 
   function tune(el, run) {
@@ -62,10 +73,11 @@
     });
     function paint() {
       FX.flip(right, function () {
-        ranked(build(run)).forEach(function (r, i) {
+        const now = ranked(build(run)), places = SCORE.places(now);
+        now.forEach(function (r, i) {
           const b = rows[r.id];
           right.appendChild(b);
-          b.querySelector('i').textContent = i + 1;
+          b.querySelector('i').textContent = places[i];
           b.querySelector('strong').textContent = pts(r.total);
           b.style.display = i < RANK_ROWS ? '' : 'none';
         });
@@ -116,7 +128,7 @@
     { id: 'TSLA', up: 51.6, auc: .5128, best: '0.5254 (나이브베이즈)', sharpe: .34, vol: '+1.2% (GJR-GARCH)' }
   ];
   function five(el) {
-    App.head(el, '종목을 바꿔도 바이앤홀드를 못 넘었습니다', '연구 포스터의 결과입니다. 변동성은 세 종목에서만 기준선보다 나아졌습니다');
+    App.head(el, '종목을 바꿔도 바이앤홀드를 못 넘었습니다', '모델 10종씩 시험한 연구 포스터의 결과입니다. 변동성은 세 종목에서만 기준선보다 나아졌습니다');
     const g = App.add(el, '', 'five');
     FIVE.forEach(function (s) {
       const ok = s.vol[0] === '+';
@@ -137,7 +149,7 @@
       App.add(g, '<p>' + q + '</p>' + CHAR.svg(id, good ? 'happy' : 'flat') + '<strong>' + big + '</strong><b>' + b + '</b><small>' + note + '</small>', 'card final');
     };
     card('방향 예측', 'coin', d.sure, d.sure + ' / ' + d.n, '통계적으로 유의한 모델', 'AUC 0.5(동전)와 비교');
-    card('모의투자', 'buyhold', d.beat, d.beat + ' / ' + d.n, '바이앤홀드를 넘은 모델', '거래비용 편도 ' + (run.config.costBps / 100).toFixed(2) + '% 적용');
+    card('모의투자', 'buyhold', d.beat, d.beat + ' / ' + d.n, '바이앤홀드를 넘은 모델', run.config.costBps ? '거래비용 편도 ' + RUN.fee(run.config.costBps) + ' 적용' : '거래비용 없이 계산');
     card('변동성 예측', v.best ? v.best.id : 'ewma', v.better, v.better ? '+' + (v.best.gain * 100).toFixed(1) + '%' : '없음',
       v.better ? '기준선보다 오차 개선' : '기준선보다 나은 모델', (v.better ? App.short(v.best.id) + ', ' : '') + (v.sure ? '통계로 확인된 모델 ' + v.sure + '종' : '통계로 확인되지는 않음'));
     App.row(el, [App.more('축별 1위 자세히', function () { return D().verdict(build(run)); }),

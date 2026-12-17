@@ -110,12 +110,13 @@
     // AUC 순위와 샤프 순위가 다르다는 것을 직접 보여 줍니다.
     const byAuc = dir.slice().sort(function (a, b) { return b.agg.auc.mean - a.agg.auc.mean; });
     const bySharpe = dir.slice().sort(function (a, b) { return b.agg.sharpe.mean - a.agg.sharpe.mean; });
-    if (byAuc.length > 1 && byAuc[0].id !== bySharpe[0].id) {
+    const best = bySharpe.filter(function (r) { return U.fmt(r.agg.sharpe.mean, 2) === U.fmt(bySharpe[0].agg.sharpe.mean, 2); });   // 동점이면 함께 적습니다
+    if (byAuc.length > 1 && !best.some(function (r) { return r.id === byAuc[0].id; })) {
       p2.body.appendChild(App.note(
         '<b>보세요.</b> 가장 잘 맞힌 모델은 <b>' + U.escape(byAuc[0].name) + '</b>(AUC ' +
-        U.fmt(byAuc[0].agg.auc.mean, 3) + ')인데, 돈을 가장 잘 번 모델은 <b>' +
-        U.escape(bySharpe[0].name) + '</b>(샤프 ' + U.fmt(bySharpe[0].agg.sharpe.mean, 2) + ')입니다. ' +
-        '둘은 다른 모델입니다. 이것이 이 화면의 핵심입니다.', 'ok'));
+        U.fmt(byAuc[0].agg.auc.mean, 3) + ')인데, 흔들림에 견줘 가장 잘 번 모델은 <b>' +
+        U.escape(best.map(function (r) { return r.name; }).join(', ')) + '</b>(샤프 ' + U.fmt(bySharpe[0].agg.sharpe.mean, 2) + ')입니다. ' +
+        '잘 맞히는 것과 잘 버는 것은 다릅니다. 이것이 이 화면의 핵심입니다.', 'ok'));
     }
     return p2;
   }

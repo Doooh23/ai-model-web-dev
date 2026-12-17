@@ -25,7 +25,7 @@
       n: ai.length,
       over: ai.filter(function (r) { return r.agg.auc.mean > .5; }).length,
       sure: ai.filter(aucReal).length,
-      beat: hold ? ai.filter(function (r) { return r.agg.cagr.mean > hold.agg.cagr.mean; }).length : 0,
+      beat: hold ? ai.filter(function (r) { return r.agg.total.mean > hold.agg.total.mean; }).length : 0,
       meanAuc: ai.length ? U.mean(ai.map(function (r) { return r.agg.auc.mean; })) : NaN,
       topAcc: acc || null
     };

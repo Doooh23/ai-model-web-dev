@@ -32,7 +32,7 @@
     const arrow = function () { App.add(g, App.icon('arrow'), 'ic', 'i'); };
     step('mlp', 'happy', '“내일 오른다!”', '전부 주식을 삽니다'); arrow();
     step('mlp', 'sad', '“내릴 것 같아”', '전부 팔고 현금으로 쉽니다'); arrow();
-    step('coin', 'flat', '사고팔 때마다', '거래비용 ' + (RUN.cfg.costBps / 100).toFixed(2) + '%를 냅니다');
+    step('coin', 'flat', '사고팔 때마다', RUN.cfg.costBps ? '거래비용 ' + RUN.fee(RUN.cfg.costBps) + '를 냅니다' : '거래비용은 없다고 칩니다');
   }
 
   /* ------------------------------------------------------------------------

@@ -221,12 +221,14 @@
 .pod { width: 27rem; margin: 0 1rem; text-align: center; }
 .pod .ch { width: 14rem; display: block; margin: 0 auto -.6rem; }
 .pod-in { background: #fff; border-radius: 2rem 2rem 0 0; padding: 1.4rem .6rem; display: block; }
+.podium.four .pod { width: 23rem; margin: 0 .7rem; }
+.pod em { font: 400 2.3rem/1.2 var(--disp); display: block; }
 .pod b { font: 400 3.2rem/1.1 var(--disp); display: block; }
 .pod strong { font: 400 5.2rem/1.1 var(--disp); display: block; }
-.pod.p1 .pod-in { height: 23rem; background: var(--ink); color: #fff; }
+.pod.p1 .pod-in { height: 26rem; background: var(--ink); color: #fff; }
 .pod.p1 .ch { width: 16rem; }
-.pod.p2 .pod-in { height: 19rem; }
-.pod.p3 .pod-in { height: 16.4rem; }
+.pod.p2 .pod-in { height: 22rem; }
+.pod.p3 .pod-in { height: 18.6rem; }
 .base { display: inline-block; font-size: 1.75rem; font-weight: 800; line-height: 1.3; background: #ffd93b; color: var(--ink); border-radius: .8rem; padding: .1rem .9rem; margin-left: .8rem; vertical-align: middle; }
 .pod .base { display: table; margin: .6rem auto 0; }
 .tune { display: grid; grid-template-columns: 46rem 1fr; grid-gap: 3rem; width: 100%; align-items: center; margin-bottom: -.4rem; }
@@ -358,6 +360,9 @@
   .topic { height: 24rem; }
   .asks { grid-template-columns: 1fr; }
   .pod { width: 19rem; margin: 0 .4rem; }
+  .podium.four .pod { width: 15rem; margin: 0 .2rem; }
+  .podium.four .pod .ch { width: 10rem; }
+  .podium.four .pod strong { font-size: 3.8rem; }
   .pod b { font-size: 2.4rem; }
   .md-wrap { grid-template-columns: 1fr; grid-template-rows: 20rem 1fr; }
 }

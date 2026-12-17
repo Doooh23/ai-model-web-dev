@@ -32,8 +32,8 @@
     });
 
     // 페이지에는 상위 세 줄만. 레이더와 전체 표는 팝업에서 봅니다.
-    App.setPreview(p, App.chips(rows.slice(0, 3).map(function (r, i) {
-      return (i + 1) + '위 ' + r.name + (r.baseline ? ' (기준선)' : '') +
+    App.setPreview(p, App.chips(rows.slice(0, 3).map(function (r) {
+      return r.rank + '위 ' + r.name + (r.baseline ? ' (기준선)' : '') +
         '  ' + (r.total >= 0 ? '+' : '') + r.total.toFixed(1);
     })));
 
@@ -63,7 +63,7 @@
 
       const side = U.el('div');
       side.appendChild(App.note(
-        '가운데 점선 원이 <b>0점 = 기준선</b>입니다. 그 안쪽으로 들어간 축은 ' +
+        '가운데 점선이 <b>0점</b>입니다. 예측력과 투자 성과가 그 안쪽이면 ' +
         '기준선보다 못하다는 뜻입니다.<br><br>' +
         '어느 모델도 모든 축에서 크지 않다는 것이 보일 겁니다. ' +
         '<b>잘 맞히면 느리고, 빠르면 못 맞히고, 잘 맞혀도 비용을 물면 남지 않습니다.</b> ' +
@@ -100,7 +100,7 @@
 
     const body = rows.map(function (r) {
       const cells = [
-        r.baseline ? '—' : String(r.rank),
+        String(r.rank),
         nameCell(r),
         '<b>' + (isFinite(r.total) ? (r.total > 0 ? '+' : '') + r.total.toFixed(1) : '—') + '</b>'
       ];
@@ -250,7 +250,7 @@
       });
       const h = U.el('div', 'small');
       h.style.cssText = 'font-weight:650;margin:10px 0 4px';
-      h.textContent = g.taskName + (g.overall ? ' · 총점 1위 ' + g.overall.name : '');
+      h.textContent = g.taskName + (g.overall ? ' · 기준선을 뺀 총점 1위 ' + g.overall.name : '');
       p.body.appendChild(h);
       p.body.appendChild(App.table([
         { label: '축', width: '18%' }, { label: '승자' }, { label: '점수', num: true }, { label: '해석' }

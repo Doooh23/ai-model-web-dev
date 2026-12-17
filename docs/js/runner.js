@@ -46,6 +46,7 @@
     RUN.picked = Object.assign({}, RUN.picked, { [task]: next });
     return !on;
   };
+  RUN.fee = function (bps) { return (bps / 100).toFixed(2) + '%'; };
   RUN.busy = function () { return !!job; };
 
   //  지금 설정과 마지막 결과의 조건이 같은가 (다르면 다시 봐야 합니다)

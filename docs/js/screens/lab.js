@@ -118,7 +118,7 @@
     App.head(el, f.better ? '변동성은 ' + f.n + '종 중 ' + f.better + '종이 나아졌습니다' : '변동성 모델은 기준선을 못 이겼습니다',
       '기준선 EWMA보다 오차를 얼마나 줄였을까요? ' + (f.sure ? '통계로 확인된 모델은 ' + f.sure + '종입니다' : '다만 통계로 확인된 모델은 아직 없습니다'));
     const tw = App.towers(el, f.rows.map(function (x) {
-      return { id: x.id, v: x.gain, text: (x.gain >= 0 ? '+' : '−') + Math.abs(x.gain * 100).toFixed(1) + '%' };
+      return { id: x.id, v: x.gain, text: App.pct(x.gain, 1) };
     }), 'EWMA');
     App.row(el, [App.more('자세한 성적표', function () { return D().volatility(run); })]);
     return tw.stop;

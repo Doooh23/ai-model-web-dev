@@ -16,7 +16,6 @@
   ];
   const word = function (A, i) { return U.escape(A.summary[i].name.replace(' 국면', '')); };
   const sky = function (i) { return '<svg class="wx" viewBox="0 0 200 140" aria-hidden="true">' + WX[i] + '</svg>'; };
-  const pct = function (x, d) { return (x > 0 ? '+' : (x < 0 ? '−' : '')) + Math.abs(x * 100).toFixed(d) + '%'; };
 
   //  분석은 무겁지 않지만 장면마다 다시 할 필요는 없어 결과 하나당 한 번만 합니다
   let memo = { run: null, A: null };

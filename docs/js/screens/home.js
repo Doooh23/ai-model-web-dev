@@ -7,7 +7,7 @@
  * ==========================================================================*/
 (function (root) {
   'use strict';
-  const U = root.U, App = root.App, FX = root.FX, REG = root.REG, DATA = root.DATA, PRED = root.PRED, CHAR = root.CHAR;
+  const U = root.U, App = root.App, FX = root.FX, REG = root.REG, DATA = root.DATA, PRED = root.PRED, CHAR = root.CHAR, RUN = root.RUN, EXP = root.EXP;
 
   const ROUNDS = 5;          // 한 판에 푸는 문제 수
   const LOOKBACK = 40;       // 그래프로 보여 주는 거래일 수
@@ -38,7 +38,7 @@
       p.v.forEach(function (v, k) {
         const i = at[d.dates[p.i0 + k]];
         if (v === null || !isFinite(v) || i === undefined || i < LOOKBACK) return;
-        if (!(close[i] > 0) || !(close[i + 1] > 0)) return;
+        if (!(close[i] > 0) || !(close[i + 1] > 0) || close[i] === close[i + 1]) return;   // 제자리인 날은 정답이 없습니다
         out.push({ t: t, i: i, ai: v > 0.5, up: close[i + 1] > close[i], ret: close[i + 1] / close[i] - 1 });
       });
     });
@@ -123,7 +123,7 @@
       score = { me: score.me + ok.me, ai: score.ai + ok.ai, coin: score.coin + ok.coin };
       title.innerHTML = '정답은 ' + word(q.up);
       cap.innerHTML = '<span>' + U.escape(q.t) + ' · ' + DATA.state.dates[q.i + 1] + '</span><span class="' + (q.up ? 'rise' : 'fall') + '">' +
-        (q.ret > 0 ? '+' : '') + (q.ret * 100).toFixed(1) + '%</span>';
+        App.pct(q.ret, Math.abs(q.ret) < .001 ? 2 : 1) + '</span>';
       chart(svg, q, true);
       const said = { me: mine, ai: q.ai, coin: flip };
       rivals(side, PLAYERS.map(function (p) {
@@ -142,7 +142,8 @@
     { key: 'ai', ch: RIVAL, name: 'AI', say: '주가를 학습한 LSTM' },
     { key: 'coin', ch: 'coin', name: '동전 던지기', say: '아무렇게나 찍기' }
   ];
-  function winnerLine(won) {
+  function winnerLine(won, top) {
+    if (!top) return '셋 다 하나도 못 맞혔습니다';
     if (won.length === PLAYERS.length) return '셋이 똑같이 맞혔습니다';
     const last = won[won.length - 1].name, first = won[0].name;
     if (won.length > 1) return first + App.josa(first, '과', '와') + ' ' + last + App.josa(last, '이', '가') + ' 공동 1등!';
@@ -152,16 +153,16 @@
   function result(el, s, pool) {
     const top = Math.max(s.me, s.ai, s.coin);
     const won = PLAYERS.filter(function (p) { return s[p.key] === top; });
-    App.head(el, winnerLine(won), '셋이 똑같은 ' + ROUNDS + '문제를 풀어 맞힌 개수입니다');
+    App.head(el, winnerLine(won, top), '셋이 똑같은 ' + ROUNDS + '문제를 풀어 맞힌 개수입니다');
     const row = App.add(el, '', 'verdict3');
     PLAYERS.forEach(function (p) {
-      const first = s[p.key] === top;
+      const first = top > 0 && s[p.key] === top;
       App.add(row, (first ? '<i class="crown">1등</i>' : '') + CHAR.svg(p.ch, first ? 'happy' : 'flat') + '<b>' + p.name + '</b><p>' + p.say +
         '</p><strong>' + s[p.key] + '<small>개 맞힘</small></strong>', 'card' + (first ? ' won' : ''));
     });
     everyQuestion(el, pool);
     App.row(el, [App.btn('다시 하기', { kind: 'soft', icon: 'replay', onClick: App.refresh })]);
-    if (s.me === top) FX.confetti(el);
+    if (top > 0 && s.me === top) FX.confetti(el);
   }
   //  다섯 문제는 운이 크므로, 같은 문제를 전부 풀었을 때의 정답률을 덧붙입니다
   function everyQuestion(el, pool) {
@@ -190,18 +191,22 @@
   /* ------------------------------------------------------------------------
    *  공정한 비교 — 포스터 「공정 비교 장치」와 「채점」. 눌러서 뒤집는 카드
    * ----------------------------------------------------------------------*/
-  const RULES = [
-    ['data', '똑같은 입력값', '모든 모델이 같은 입력값 15개를 받습니다.'],
-    ['replay', '5번 반복해 평균', '무작위가 섞이는 모델은 5번 돌려 평균을 냅니다.'],
-    ['eyeoff', '미래 훔쳐보기 금지', '과거로만 배웁니다. 학습과 시험 사이도 6일 비웁니다.'],
-    ['cross', '무작위로 안 섞기', '시간순으로만 다섯 번 시험 봅니다. 무작위로 나누는 기능은 아예 없습니다.'],
-    ['sliders', '똑같은 거래비용', '사고팔 때마다 모두 0.10%를 냅니다.'],
-    ['scale', '0점은 기준선', '기준선보다 못하면 마이너스입니다. 우연인지는 p값으로 확인합니다.']
-  ];
+  //  횟수와 비용은 지금 실험 조건에서 읽습니다. 조건을 바꿔도 카드가 틀리지 않습니다
+  const ruleCards = function (c) {
+    return [
+      ['data', '똑같은 입력값', '모든 모델이 같은 입력값 15개를 받습니다.'],
+      c.seeds > 1 ? ['replay', c.seeds + '번 반복해 평균', '무작위가 섞이는 모델은 ' + c.seeds + '번 돌려 평균을 냅니다.']
+        : ['replay', '똑같은 시작값', '무작위가 섞이는 모델도 같은 시작값으로 한 번씩 돌립니다.'],
+      ['eyeoff', '미래 훔쳐보기 금지', '과거로만 배웁니다. 학습과 시험 사이도 ' + (1 + EXP.DEFAULT.embargo) + '일 비웁니다.'],
+      ['cross', '무작위로 안 섞기', '시간순으로만 ' + c.folds + '번 시험 봅니다. 무작위로 나누는 기능은 아예 없습니다.'],
+      ['sliders', '똑같은 거래비용', c.costBps ? '사고팔 때마다 모두 ' + RUN.fee(c.costBps) + '를 냅니다.' : '지금은 모두 거래비용 없이 계산합니다.'],
+      ['scale', '0점은 기준선', '기준선보다 못 맞히거나 못 벌면 마이너스입니다. 우연인지는 p값으로 확인합니다.']
+    ];
+  };
   function rules(el) {
     App.head(el, '공정하게 비교하려면?', '카드를 눌러 뒤집어 보세요');
     const g = App.add(el, '', 'flips');
-    RULES.forEach(function (r) {
+    ruleCards(RUN.cfg).forEach(function (r) {
       const b = App.add(g, '<span class="flip-in"><span class="flip-side a"><i class="ic">' + App.icon(r[0]) + '</i><b>' + r[1] +
         '</b></span><span class="flip-side b" aria-hidden="true"><span>' + r[2] + '</span></span></span>', 'flip-card', 'button');
       b.type = 'button';

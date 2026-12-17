@@ -73,6 +73,10 @@
     return s;
   };
 
+  App.pct = function (x, d) {          // +1.2% / −0.8%. 반올림해서 0이면 부호를 붙이지 않습니다
+    const s = Math.abs(x * 100).toFixed(d);
+    return (+s === 0 ? '' : (x > 0 ? '+' : '−')) + s + '%';
+  };
   App.josa = function (w, a, b) {      // 받침에 따라 이/가, 을/를, 은/는
     const c = w.charCodeAt(w.length - 1);
     if (c < 0xAC00 || c > 0xD7A3) return /[013678lmnrLMNR]$/.test(w) ? a : b;

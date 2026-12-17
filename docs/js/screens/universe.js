@@ -67,8 +67,7 @@
     const g = App.add(el, '', 'stocks');
     sel.pickedRows.forEach(function (r) {
       const up = r.ret1y > 0;
-      const b = App.add(g, '<b>' + U.escape(r.ticker) + '</b><em class="' + (up ? 'rise' : 'fall') + '">' + (up ? '+' : '') +
-        (r.ret1y * 100).toFixed(0) + '%</em><span>' + U.escape(r.sector) + '</span>', 'card stock', 'button');
+      const b = App.add(g, '<b>' + U.escape(r.ticker) + '</b><em class="' + (up ? 'rise' : 'fall') + '">' + App.pct(r.ret1y, 0) + '</em><span>' + U.escape(r.sector) + '</span>', 'card stock', 'button');
       b.type = 'button';
       b.addEventListener('click', function () { stockSheet(r); });
     });
