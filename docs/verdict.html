@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- 같은 저장소의 파일만 씁니다. 인라인 <script> 를 두지 않았기 때문에
-     script-src 를 'self' 로 못 박을 수 있습니다. 글꼴도 내려받지 않습니다. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+     script-src 를 'self' 로 못 박을 수 있습니다. 글꼴도 저장소 안의 파일입니다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>네 모델 판정 — LSTM · ARIMA · 랜덤포레스트 · 로지스틱 회귀</title>
 <meta name="description" content="네 개의 예측 모델이 기준선을 넘는지를 같은 조건에서 실제로 학습시켜 판정합니다. 결과는 신뢰구간·폴드별 성적·거래비용 민감도로 확인할 수 있습니다.">
-<meta name="theme-color" content="#f8f8f6">
+<meta name="theme-color" content="#ffd83d">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://doooh23.github.io/ai-model-web-dev/verdict.html">
 <meta property="og:title" content="네 모델 판정">
 <meta property="og:description" content="LSTM · ARIMA · 랜덤포레스트 · 로지스틱 회귀 — 네 모델이 기준선을 넘는가. 브라우저에서 직접 학습시켜 확인합니다.">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0b0b'/><path d='M6 20h20' stroke='white' stroke-width='2'/><circle cx='11' cy='20' r='3' fill='%232a78d6'/><circle cx='19' cy='20' r='3' fill='%232a78d6'/></svg>">
-<link rel="stylesheet" href="css/verdict.css">
+<link rel="stylesheet" href="css/verdict.css?v=b332e994">
 </head>
 <body>
 
@@ -41,7 +41,6 @@
 
   <!-- ─ 표제 ────────────────────────────────────────────────────────────── -->
   <section class="hero">
-    <p class="eyebrow">단일 질문 검증 · 실측</p>
     <h1>네 모델은 <em>기준선</em>을 넘는가</h1>
     <p class="lede">
       LSTM · ARIMA · 랜덤포레스트 · 로지스틱 회귀. 널리 쓰이는 네 모델에게
@@ -191,22 +190,22 @@
 <div class="boot" id="boot"><div class="boot-in"><span class="spin"></span><p id="bootT">시장 데이터를 읽는 중…</p></div></div>
 
 <!-- 엔진 — 전체 실험실과 완전히 같은 코드를 씁니다 -->
-<script src="js/core/util.js"></script>
-<script src="js/core/metrics.js"></script>
-<script src="js/core/ml.js"></script>
-<script src="js/data.js"></script>
-<script src="js/features.js"></script>
-<script src="js/splits.js"></script>
-<script src="js/registry.js"></script>
-<script src="js/core/ml_lite.js"></script>
-<script src="js/core/vol.js"></script>
-<script src="js/core/regime.js"></script>
-<script src="js/predictions.js"></script>
-<script src="js/experiment.js"></script>
-<script src="js/score.js"></script>
+<script src="js/core/util.js?v=b332e994"></script>
+<script src="js/core/metrics.js?v=b332e994"></script>
+<script src="js/core/ml.js?v=b332e994"></script>
+<script src="js/data.js?v=b332e994"></script>
+<script src="js/features.js?v=b332e994"></script>
+<script src="js/splits.js?v=b332e994"></script>
+<script src="js/registry.js?v=b332e994"></script>
+<script src="js/core/ml_lite.js?v=b332e994"></script>
+<script src="js/core/vol.js?v=b332e994"></script>
+<script src="js/core/regime.js?v=b332e994"></script>
+<script src="js/predictions.js?v=b332e994"></script>
+<script src="js/experiment.js?v=b332e994"></script>
+<script src="js/score.js?v=b332e994"></script>
 <!-- 이 페이지 전용 -->
-<script src="js/verdict/viz.js"></script>
-<script src="js/verdict/main.js"></script>
+<script src="js/verdict/viz.js?v=b332e994"></script>
+<script src="js/verdict/main.js?v=b332e994"></script>
 
 </body>
 </html>

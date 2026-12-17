@@ -1,83 +1,43 @@
 /* ============================================================================
  *  verdict.css — 「네 모델 판정」 전용
  *
- *  전체 실험실(style.css)과 색·구조를 일부러 다르게 두었습니다. 그쪽은 여러
- *  화면을 오가며 배우는 앱이고, 이쪽은 위에서 아래로 한 번 읽으면 결론이 남는
- *  문서이기 때문입니다.
- *
- *  색은 밝은 값을 기본(:root)으로 두고 어두운 값은 토큰만 다시 정의합니다.
- *  시스템 설정이 어두움일 때와 사용자가 직접 고른 경우 양쪽을 모두 덮습니다.
- *  ── 그림 색은 시리즈 색을 쓰지 않습니다. 한 칸에 한 모델씩 나누어 그리고
- *     기준선만 회색으로 두면, 색으로 구분할 것이 남지 않기 때문입니다.
+ *  발표 화면(style.css)과 같은 글꼴·색을 쓰되, 위에서 아래로 읽는 문서입니다.
+ *  그림에서는 기준선만 회색으로 두고 나머지는 한 색으로 그립니다.
  * ==========================================================================*/
+
+@font-face { font-family: 'Jua'; src: url('../fonts/jua.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'AML Sans'; src: url('../fonts/aml-sans.woff2') format('woff2'); font-weight: 500 900; font-display: swap; }
 
 :root {
   color-scheme: light;
 
-  --plane:      #f8f8f6;   /* 페이지 바닥 */
-  --surface:    #fcfcfb;   /* 카드·그림 바닥 */
-  --surface-2:  #f2f2ee;
-  --ink:        #0b0b0b;
-  --ink-2:      #52514e;
-  --ink-3:      #898781;
-  --rule:       #e1e0d9;
-  --axis:       #c3c2b7;
+  --plane:      #f4f5f7;   /* 페이지 바닥 */
+  --surface:    #ffffff;   /* 카드·그림 바닥 */
+  --surface-2:  #eceef2;
+  --ink:        #16181d;
+  --ink-2:      #3a3f4a;
+  --ink-3:      #5a6170;
+  --rule:       #d5d9e0;
+  --axis:       #aab1bd;
 
-  --accent:      #2a78d6;
+  --accent:      #1f56d8;
   --accent-soft: #eaf2fc;
   --accent-ink:  #185098;
 
-  --good:  #0ca30c;
-  --crit:  #d03b3b;
+  --good:  #0f7a3d;
+  --crit:  #c8281e;
   --warn:  #fab219;
   --good-soft: #e9f6e9;
   --crit-soft: #fbebeb;
   --warn-soft: #fdf4e0;
 
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo",
-          "Malgun Gothic", "Noto Sans KR", "Helvetica Neue", sans-serif;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "D2Coding", monospace;
+  --sans: 'AML Sans', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  --mono: var(--sans);
+  --disp: 'Jua', var(--sans);
 
   --measure: 66ch;
   --wide: 1040px;
   --bar: 54px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --plane:      #0d0d0d;
-    --surface:    #1a1a19;
-    --surface-2:  #232322;
-    --ink:        #ffffff;
-    --ink-2:      #c3c2b7;
-    --ink-3:      #898781;
-    --rule:       #2c2c2a;
-    --axis:       #383835;
-    --accent:      #3987e5;
-    --accent-soft: #13212f;
-    --accent-ink:  #8fbdf0;
-    --good-soft: #0f2410;
-    --crit-soft: #2a1414;
-    --warn-soft: #2a2210;
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --plane:      #0d0d0d;
-  --surface:    #1a1a19;
-  --surface-2:  #232322;
-  --ink:        #ffffff;
-  --ink-2:      #c3c2b7;
-  --ink-3:      #898781;
-  --rule:       #2c2c2a;
-  --axis:       #383835;
-  --accent:      #3987e5;
-  --accent-soft: #13212f;
-  --accent-ink:  #8fbdf0;
-  --good-soft: #0f2410;
-  --crit-soft: #2a1414;
-  --warn-soft: #2a2210;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -109,9 +69,7 @@ a:focus-visible, button:focus-visible, select:focus-visible {
 /* ── 상단 바 ─────────────────────────────────────────────────────────── */
 .bar {
   position: sticky; top: 0; z-index: 20;
-  background: color-mix(in srgb, var(--plane) 88%, transparent);
-  backdrop-filter: saturate(1.6) blur(8px);
-  border-bottom: 1px solid var(--rule);
+  background: #ffd83d;
 }
 .bar-in {
   max-width: var(--wide); margin: 0 auto; padding: 0 24px;
@@ -119,7 +77,7 @@ a:focus-visible, button:focus-visible, select:focus-visible {
 }
 .bar-t { display: flex; align-items: baseline; gap: 9px; text-decoration: none; color: var(--ink); }
 .bar-t b { font-size: 14.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.bar-t span { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); white-space: nowrap; }
+.bar-t span { font-family: var(--mono); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .bar-n { margin-left: auto; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .bar-n::-webkit-scrollbar { display: none; }
 .bar-n a {
@@ -143,10 +101,6 @@ a:focus-visible, button:focus-visible, select:focus-visible {
 .fine { max-width: var(--measure); font-size: 13px; color: var(--ink-3); line-height: 1.65; }
 
 .hero { padding: 68px 0 40px; border-bottom: 1px solid var(--rule); }
-.eyebrow {
-  font-family: var(--mono); font-size: 11px; letter-spacing: .13em; text-transform: uppercase;
-  color: var(--ink-3); margin: 0 0 18px;
-}
 .hero h1 {
   margin: 0 0 20px; font-size: clamp(34px, 6.4vw, 60px); line-height: 1.14;
   font-weight: 800; letter-spacing: -.035em; text-wrap: balance; max-width: 15ch;
@@ -155,7 +109,7 @@ a:focus-visible, button:focus-visible, select:focus-visible {
 .lede { max-width: 60ch; font-size: 16.5px; color: var(--ink-2); margin: 0; }
 
 .ctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
-.ctl label { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--ink-3); text-transform: uppercase; }
+.ctl label { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: var(--ink-3); text-transform: uppercase; }
 select, .btn {
   font-family: inherit; font-size: 13.5px; color: var(--ink);
   background: var(--surface); border: 1px solid var(--axis); border-radius: 4px;
@@ -168,7 +122,7 @@ select { appearance: none; padding-right: 30px;
 .btn { font-weight: 600; }
 .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .btn:disabled, select:disabled { opacity: .5; cursor: default; }
-.ctl-s { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+.ctl-s { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
 
 .sec { padding: 54px 0 0; }
 .sec h2 {
@@ -177,7 +131,7 @@ select { appearance: none; padding-right: 30px;
   display: flex; align-items: baseline; gap: 14px;
 }
 .sn {
-  font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .1em;
+  font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .1em;
   color: var(--accent); border: 1px solid currentColor; border-radius: 2px;
   padding: 2px 6px; flex: none; text-transform: uppercase;
 }
@@ -195,7 +149,7 @@ b, strong { font-weight: 700; color: var(--ink); }
 }
 .tile { background: var(--surface); padding: 20px 20px 18px; }
 .tile .k {
-  font-family: var(--mono); font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase;
+  font-family: var(--mono); font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
   color: var(--ink-3); margin-bottom: 10px;
 }
 .tile .v {
@@ -209,7 +163,7 @@ b, strong { font-weight: 700; color: var(--ink); }
 
 .oneline {
   margin: 26px 0 0; padding: 22px 26px; background: var(--accent-soft);
-  border-left: 4px solid var(--accent);
+  border-radius: 14px;
 }
 .oneline p { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.6; letter-spacing: -.018em; max-width: 58ch; }
 
@@ -220,13 +174,13 @@ b, strong { font-weight: 700; color: var(--ink); }
 }
 .card { background: var(--surface); padding: 18px 20px 20px; }
 .card .fam {
-  font-family: var(--mono); font-size: 10.5px; letter-spacing: .07em; color: var(--ink-3);
+  font-family: var(--mono); font-size: 12px; letter-spacing: .07em; color: var(--ink-3);
   text-transform: uppercase; margin-bottom: 7px;
 }
 .card .nm { font-size: 17px; font-weight: 720; letter-spacing: -.02em; margin-bottom: 8px; }
 .card .ds { font-size: 13.5px; color: var(--ink-2); line-height: 1.62; }
 .card .ex {
-  margin-top: 12px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-3);
+  margin-top: 12px; font-family: var(--mono); font-size: 12px; color: var(--ink-3);
   border-top: 1px solid var(--rule); padding-top: 9px;
 }
 
@@ -253,16 +207,16 @@ figcaption b { color: var(--ink-2); font-weight: 700; }
 
 .read {
   margin: 18px 0 0; padding: 16px 20px; background: var(--surface-2);
-  border-left: 3px solid var(--axis); font-size: 14px; color: var(--ink-2); max-width: 76ch;
+  border-radius: 12px; font-size: 14px; color: var(--ink-2); max-width: 76ch;
 }
 .read p { margin: 0 0 8px; }
 .read p:last-child { margin: 0; }
 
 /* SVG 안 글자 — 시리즈 색이 아니라 글자 색을 씁니다 */
 .t-lab { fill: var(--ink); font-size: 12.5px; font-family: var(--sans); }
-.t-sub { fill: var(--ink-3); font-size: 11px; font-family: var(--mono); }
+.t-sub { fill: var(--ink-3); font-size: 12px; font-family: var(--mono); }
 .t-num { fill: var(--ink); font-size: 12px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.t-mut { fill: var(--ink-3); font-size: 11px; font-family: var(--mono); }
+.t-mut { fill: var(--ink-3); font-size: 12px; font-family: var(--mono); }
 .g-line { stroke: var(--rule); stroke-width: 1; }
 .g-axis { stroke: var(--axis); stroke-width: 1; }
 .g-base { stroke: var(--ink); stroke-width: 2; }
@@ -276,12 +230,12 @@ figcaption b { color: var(--ink-2); font-weight: 700; }
 .mult .h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .mult .h .nm { font-size: 14.5px; font-weight: 700; letter-spacing: -.015em; }
 .mult .h .vs {
-  font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums;
+  font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums;
   padding: 1px 6px; border-radius: 2px;
 }
 .mult .h .vs.dn { color: var(--crit); background: var(--crit-soft); }
 .mult .h .vs.up { color: var(--good); background: var(--good-soft); }
-.mult .f { margin-top: 8px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); }
+.mult .f { margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
 
 /* ── 표 ──────────────────────────────────────────────────────────────── */
 .tbl { overflow-x: auto; border: 1px solid var(--rule); background: var(--surface); margin: 22px 0 0; }
@@ -294,7 +248,7 @@ caption b { color: var(--ink); font-weight: 700; margin-right: 8px; }
 th, td { padding: 9px 14px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; }
 thead th {
-  font-size: 11.5px; font-weight: 600; color: var(--ink-3); background: var(--surface-2);
+  font-size: 12px; font-weight: 600; color: var(--ink-3); background: var(--surface-2);
   letter-spacing: .02em; position: sticky; top: 0;
 }
 tbody tr:last-child td { border-bottom: 0; }
@@ -304,7 +258,7 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .pos { color: var(--good); }
 .neg { color: var(--crit); }
 .tag {
-  display: inline-block; font-family: var(--mono); font-size: 10px; letter-spacing: .04em;
+  display: inline-block; font-family: var(--mono); font-size: 12px; letter-spacing: .04em;
   padding: 1px 5px; border: 1px solid var(--axis); border-radius: 2px; color: var(--ink-3);
   margin-left: 7px; vertical-align: 1px;
 }
@@ -317,7 +271,7 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .link h4 { margin: 0 0 6px; font-size: 15.5px; font-weight: 700; letter-spacing: -.018em; }
 .link p { margin: 0; font-size: 14px; color: var(--ink-2); }
 .link .ev {
-  margin-top: 9px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3);
+  margin-top: 9px; font-family: var(--mono); font-size: 12px; color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -325,7 +279,7 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
   margin: 26px 0 0; padding: 30px 32px; border: 2px solid var(--ink); background: var(--surface);
 }
 .verdict-box .k {
-  font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
   color: var(--ink-3); margin-bottom: 14px;
 }
 .verdict-box p { font-size: 19px; font-weight: 620; line-height: 1.62; letter-spacing: -.02em; max-width: 52ch; margin: 0; }
@@ -333,7 +287,7 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 .callout {
   margin: 26px 0 0; padding: 20px 24px; background: var(--surface-2);
-  border-left: 3px solid var(--warn); max-width: 78ch;
+  border-radius: 12px; max-width: 78ch;
 }
 .callout p { font-size: 14px; color: var(--ink-2); }
 
@@ -342,7 +296,7 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 /* ── 로딩 ────────────────────────────────────────────────────────────── */
 .boot {
-  position: fixed; inset: 0; z-index: 40; background: var(--plane);
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: var(--plane);
   display: grid; place-items: center;
 }
 .boot.gone { display: none; }
@@ -439,4 +393,21 @@ td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
    이 페이지는 px 단위로 짜여 있어서, 글자 하나하나를 고치는 대신 배율로 키웁니다. */
 @media (min-width: 1600px) {
   body { zoom: 1.3; }
+}
+
+/* ── 멀리서 보는 큰 화면 ────────────────────────────────────────────────
+ *  글자와 그림을 함께 키웁니다. 본문 16px 이 26px 가까이 됩니다.          */
+.hero h1, .sec h2, .bar-t b { font-family: var(--disp); font-weight: 400; }
+.bar-t b { font-size: 18px; }
+.bar a, .bar-t span { color: var(--ink); }
+.bar-t span, .eyebrow, .t-sub, .t-mut { font-size: 12px; }
+.hero h1 em { border-bottom-color: #ffd83d; }
+@media screen and (min-width: 1500px) { body { zoom: 1.6; } }
+@media screen and (min-width: 1000px) and (max-aspect-ratio: 1/1) { body { zoom: 1.5; } }
+
+/* flex 의 gap 을 모르는 옛 TV 브라우저: 같은 간격을 여백으로 줍니다 */
+@supports not (inset: 0) {
+  .bar-n a, .ctl > * { margin-right: 8px; }
+  .bar-t b, .sec h2 .sn { margin-right: 12px; }
+  .bar-n { margin-right: 16px; }
 }

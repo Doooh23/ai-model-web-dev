@@ -36,7 +36,7 @@
    *  마우스 좌표도 같은 k로 나눠야 십자선이 제자리에 옵니다(canvas.__k). */
   function scaleK() {
     const fs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 15;
-    return Math.max(1, Math.min(1.7, fs / 14));
+    return Math.max(1, fs / 8);      // 1920×1080 에서 12px 글자가 24px 로 보입니다
   }
   function setup(canvas) {
     const dpr = window.devicePixelRatio || 1;
@@ -50,7 +50,7 @@
     ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
     const w = W0 / k, h = H0 / k;
     ctx.clearRect(0, 0, w, h);
-    ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.font = '600 12px "AML Sans", sans-serif';
     return { ctx: ctx, w: w, h: h };
   }
 
@@ -489,17 +489,22 @@
   /* --------------------------------------------------------------------------
    *  창 크기가 바뀌면 다시 그리기
    * ------------------------------------------------------------------------*/
-  const observed = new Set();
+  const observed = new Map();          // 캔버스 → 크기 감시자
   C.observe = function (canvas) {
+    observed.forEach(function (ro, c) {  // 닫힌 창의 그림은 놓아 줍니다
+      if (!c.isConnected && c.__seen) { if (ro) ro.disconnect(); observed.delete(c); }
+      else if (c.isConnected) c.__seen = true;
+    });
     if (observed.has(canvas)) return;
-    observed.add(canvas);
+    observed.set(canvas, null);
     if (window.ResizeObserver) {
       const ro = new ResizeObserver(function () { if (canvas.__redraw && canvas.offsetParent !== null) canvas.__redraw(); });
       ro.observe(canvas);
+      observed.set(canvas, ro);
     }
   };
   C.redrawAll = function () {
-    observed.forEach(function (c) { if (c.__redraw && c.offsetParent !== null) c.__redraw(); });
+    observed.forEach(function (_, c) { if (c.__redraw && c.offsetParent !== null) c.__redraw(); });
   };
   window.addEventListener('resize', function () { C.redrawAll(); });
 
@@ -556,7 +561,7 @@
       });
 
       // 축 선과 이름
-      ctx.font = '11px system-ui, -apple-system, sans-serif';
+      ctx.font = '11px "AML Sans", sans-serif';
       for (let i = 0; i < n; i++) {
         ctx.beginPath();
         ctx.moveTo(cx, cy);
@@ -575,7 +580,7 @@
 
       // 0점 표시
       ctx.fillStyle = th.muted;
-      ctx.font = '10px system-ui, sans-serif';
+      ctx.font = '10px "AML Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('0 = 기준선', cx, cy - rad(zero) - 4);
 
@@ -637,7 +642,7 @@
 
       // 연도 경계에 눈금
       ctx.fillStyle = th.muted;
-      ctx.font = '10px system-ui, sans-serif';
+      ctx.font = '10px "AML Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       let lastYear = '';

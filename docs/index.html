@@ -7,110 +7,106 @@
      혹시 외부 스크립트가 끼어드는 사고(확장 프로그램 주입, 의존성 오염 등)가
      생겨도 브라우저가 막아 줍니다. 인라인 <script> 는 일부러 두지 않았습니다.
      style 의 'unsafe-inline' 은 화면 코드가 style 속성을 쓰기 때문입니다. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>AI MODEL LAB — 나스닥 AI 모델 비교</title>
-<meta name="description" content="여러 AI 모델로 나스닥 주가를 예측·모의투자해 보고, 어떤 모델이 어떤 상황에 적합한지 점수로 비교하는 교육용 사이트.">
-<meta name="theme-color" content="#4f46e5">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>AI MODEL LAB — 나스닥 AI 모델 비교 실험실</title>
+<meta name="description" content="AI 기반 시계열 분석을 통한 경제 흐름 예측 모델 연구. AI·통계 모델 30종을 같은 조건에서 비교하는 교육용 웹앱.">
+<meta name="theme-color" content="#ffe066">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://doooh23.github.io/ai-model-web-dev/">
-<meta property="og:title" content="AI MODEL LAB — 나스닥 AI 모델 비교">
+<meta property="og:title" content="AI MODEL LAB — 나스닥 AI 모델 비교 실험실">
 <meta property="og:description" content="여러 AI 모델에게 똑같은 문제를 내고, 어떤 모델이 어떤 상황에 적합한지 점수로 비교합니다. 고등학생을 위한 교육용 사이트.">
 <meta name="twitter:card" content="summary">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233f5fe0'/><text x='16' y='22' font-size='14' font-weight='700' font-family='system-ui,sans-serif' fill='white' text-anchor='middle'>AI</text></svg>">
-<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23ffc928' stroke='%2316181d' stroke-width='2'/><circle cx='11' cy='14' r='2.2' fill='%2316181d'/><circle cx='21' cy='14' r='2.2' fill='%2316181d'/><path d='M11 20q5 5 10 0' fill='none' stroke='%2316181d' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="preload" href="fonts/jua.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=b332e994">
+<link rel="stylesheet" href="css/scenes.css?v=b332e994">
 </head>
 <body>
 
 <div class="shell">
 
-  <!-- 위쪽 내비게이션. 0→7 학습 순서가 왼쪽에서 오른쪽으로 흐릅니다. -->
-  <header class="topnav">
-    <div class="topnav-in">
-      <button class="logo" id="logo" type="button" aria-label="처음 화면으로">
-        <span class="logo-mark">AI</span>
-        <span class="logo-t">AI MODEL LAB<small>나스닥 AI 모델 비교 실험실</small></span>
-      </button>
-
-      <nav class="steps" id="nav" aria-label="학습 단계">
-        <button class="step on" data-screen="home"><i class="ic" data-ic="home"></i><span>시작</span></button>
-        <button class="step" data-screen="models"><b>1</b><span>모델 도감</span></button>
-        <button class="step" data-screen="universe"><b>2</b><span>종목 선정</span></button>
-        <button class="step" data-screen="lab"><b>3</b><span>학습 실험실</span></button>
-        <button class="step" data-screen="trade"><b>4</b><span>모의투자</span></button>
-        <button class="step" data-screen="regime"><b>5</b><span>국면 분석</span></button>
-        <button class="step" data-screen="score"><b>6</b><span>종합 점수표</span></button>
-        <button class="step" data-screen="learn"><b>7</b><span>배우기</span></button>
-      </nav>
-
-      <div class="fontsize" id="fontsize" role="group" aria-label="글자 크기">
-        <span>글자</span>
-        <button type="button" data-size="m" title="보통">가</button>
-        <button type="button" data-size="l" title="크게">가</button>
-        <button type="button" data-size="xl" title="아주 크게 (발표용)">가</button>
-      </div>
-    </div>
+  <!-- 위: 어느 단계인지 -->
+  <header class="top">
+    <p class="logo">AI MODEL LAB</p>
+    <nav class="rail" id="rail" aria-label="발표 단계"></nav>
+    <button class="tool" id="full" type="button" aria-label="전체 화면"><i class="ic" data-ic="full"></i></button>
   </header>
 
-  <div class="main">
-    <main class="page" id="main">
-      <div class="wrap">
-        <div class="mast-meta" id="mastmeta"></div>
-        <div id="boot">
-          <span class="spinner"></span>
-          <span>시장 데이터를 불러오는 중…</span>
-        </div>
-        <div id="stephint"></div>
-        <div id="screen"></div>
-      </div>
-    </main>
+  <!-- 가운데: 한 화면에 한 가지 이야기 -->
+  <main class="stage" id="stage">
+    <div id="boot"><p>주가를 불러오는 중…</p></div>
+    <div id="screen"></div>
+  </main>
 
-    <footer class="foot">
-      <div class="wrap" id="statusbar"></div>
-    </footer>
-  </div>
+  <!-- 아래: 넘기기 -->
+  <footer class="deck">
+    <button class="nav-btn prev" id="prev" type="button"><i class="ic flip" data-ic="arrow"></i>이전</button>
+    <div class="deck-mid">
+      <div class="dots" id="dots" role="group" aria-label="장면"></div>
+      <p id="status"></p>
+    </div>
+    <button class="nav-btn next" id="next" type="button"><span></span><i class="ic" data-ic="arrow"></i></button>
+  </footer>
 
 </div>
 
 <!-- 공통 도구 -->
-<script src="js/core/util.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/art.js"></script>
-<script src="js/core/metrics.js"></script>
-<script src="js/core/charts.js"></script>
-<script src="js/core/ml.js"></script>
-<script src="js/core/md.js"></script>
-<script src="js/glossary.js"></script>
-<script src="js/core/tips.js"></script>
+<script src="js/core/util.js?v=b332e994"></script>
+<script src="js/icons.js?v=b332e994"></script>
+<script src="js/chars.js?v=b332e994"></script>
+<script src="js/core/metrics.js?v=b332e994"></script>
+<script src="js/core/charts.js?v=b332e994"></script>
+<script src="js/core/ml.js?v=b332e994"></script>
+<script src="js/core/md.js?v=b332e994"></script>
+<script src="js/glossary.js?v=b332e994"></script>
+<script src="js/core/tips.js?v=b332e994"></script>
 
 <!-- 데이터 (features.js 가 로드 시점에 참조하므로 반드시 먼저) -->
-<script src="js/data.js"></script>
+<script src="js/data.js?v=b332e994"></script>
 
 <!-- 모델 레이어: 피처 → 분할 → 등록부 → 모델 구현 → 사전학습 결과 -->
-<script src="js/features.js"></script>
-<script src="js/splits.js"></script>
-<script src="js/registry.js"></script>
-<script src="js/core/ml_lite.js"></script>
-<script src="js/core/vol.js"></script>
-<script src="js/core/regime.js"></script>
-<script src="js/predictions.js"></script>
+<script src="js/features.js?v=b332e994"></script>
+<script src="js/splits.js?v=b332e994"></script>
+<script src="js/registry.js?v=b332e994"></script>
+<script src="js/core/ml_lite.js?v=b332e994"></script>
+<script src="js/core/vol.js?v=b332e994"></script>
+<script src="js/core/regime.js?v=b332e994"></script>
+<script src="js/predictions.js?v=b332e994"></script>
 
 <!-- 종목 선정 규칙 (2번 화면과 학습 실험실이 함께 씁니다) -->
-<script src="js/universe.js"></script>
+<script src="js/universe.js?v=b332e994"></script>
 
 <!-- 평가 레이어: 실험 실행 → 채점·통계 검정 -->
-<script src="js/experiment.js"></script>
-<script src="js/score.js"></script>
+<script src="js/experiment.js?v=b332e994"></script>
+<script src="js/score.js?v=b332e994"></script>
+<script src="js/facts.js?v=b332e994"></script>
 
-<!-- 화면 -->
-<script src="js/app.js"></script>
-<script src="js/screens/home.js"></script>
-<script src="js/screens/models.js"></script>
-<script src="js/screens/universe.js"></script>
-<script src="js/screens/lab.js"></script>
-<script src="js/screens/trade.js"></script>
-<script src="js/screens/regime.js"></script>
-<script src="js/screens/score.js"></script>
-<script src="js/screens/learn.js"></script>
-<script src="js/screens/guide.js"></script>
+<!-- 무대: 부품 → 움직임 → 시험 감독 -->
+<script src="js/stage.js?v=b332e994"></script>
+<script src="js/fx.js?v=b332e994"></script>
+<script src="js/runner.js?v=b332e994"></script>
+
+<!-- 「자세히」 시트의 내용 -->
+<script src="js/details/home.js?v=b332e994"></script>
+<script src="js/details/models.js?v=b332e994"></script>
+<script src="js/details/universe.js?v=b332e994"></script>
+<script src="js/details/lab.js?v=b332e994"></script>
+<script src="js/details/trade.js?v=b332e994"></script>
+<script src="js/details/regime.js?v=b332e994"></script>
+<script src="js/details/score.js?v=b332e994"></script>
+<script src="js/details/learn.js?v=b332e994"></script>
+
+<!-- 장면 -->
+<script src="js/screens/home.js?v=b332e994"></script>
+<script src="js/screens/models.js?v=b332e994"></script>
+<script src="js/screens/universe.js?v=b332e994"></script>
+<script src="js/screens/lab.js?v=b332e994"></script>
+<script src="js/screens/trade.js?v=b332e994"></script>
+<script src="js/screens/regime.js?v=b332e994"></script>
+<script src="js/screens/score.js?v=b332e994"></script>
+<script src="js/screens/learn.js?v=b332e994"></script>
+<script src="js/screens/end.js?v=b332e994"></script>
+<script src="js/screens/guide.js?v=b332e994"></script>
+<script src="js/app.js?v=b332e994"></script>
 </body>
 </html>

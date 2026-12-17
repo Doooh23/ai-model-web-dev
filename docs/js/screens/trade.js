@@ -1,285 +1,121 @@
 /* ============================================================================
- *  trade.js — 모의투자
+ *  trade.js — 4단계: 모의투자
  *
- *  이 화면이 하려는 말은 딱 하나입니다.
- *      **잘 맞히는 모델과 돈을 버는 모델은 다른 모델이다.**
- *
- *  학습 실험실에서 AUC 1등이었던 모델이 여기서 꼴찌가 되는 일이 흔합니다.
- *  이유는 셋입니다 — 맞힌 날의 크기가 작거나, 틀린 날의 크기가 크거나,
- *  하루하루 갈아타느라 거래비용에 다 먹히거나.
- *
- *  매매 규칙은 아주 단순합니다(복잡하면 결과의 원인을 알 수 없습니다).
- *      상승 확률 ≥ 기준값 → 산다(포지션 1) · 그 미만 → 현금(포지션 0)
+ *  시험 성적을 돈으로 바꿔 봅니다. 여러 번 반복한 모델은 반복마다의 자산을
+ *  평균 낸 곡선을 그리므로, 경주의 도착점이 성적표의 총수익률과 일치합니다.
  * ==========================================================================*/
 (function (root) {
   'use strict';
-  const U = root.U, C = root.C, M = root.M, App = root.App, REG = root.REG, EXP = root.EXP;
+  const U = root.U, App = root.App, FX = root.FX, RUN = root.RUN, EXP = root.EXP, CHAR = root.CHAR;
+  const D = function () { return root.DET.trade; };
 
-  const CAPITAL = 10000000;                 // 1,000만원으로 시작한다고 가정
-  const COSTS = [0, 5, 10, 25, 50];         // 민감도 표에 쓸 편도 비용(bp)
-
-  const S = { running: false, err: null, prog: null };
-
-  function nameCell(r) {
-    const w = U.el('span');
-    w.appendChild(U.el('span', '', r.name + ' '));
-    const def = REG.get(r.id);
-    if (def && def.exec === 'pre') w.appendChild(App.badge('사전', 'badge-pre'));
-    if (r.baseline) w.appendChild(App.badge('기준선', 'badge-base'));
-    return w;
+  const START = 1000;        // 만 원
+  const RACERS = 4;          // 경주에 나오는 모델 수
+  //  캐릭터 색을 그대로 쓰면 파랑 셋이 한꺼번에 달리기도 합니다. 서로 확실히 다른
+  //  다섯 색에서, 캐릭터 색과 가장 가까운 것을 하나씩 나눠 줍니다.
+  const LANES = ['#1f55d6', '#0f8a4f', '#dd6b00', '#8a2fc9', '#d11a6b'];
+  const rgb = function (hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }); };
+  const apart = function (a, b) { const x = rgb(a), y = rgb(b); return x.reduce(function (s, v, i) { return s + (v - y[i]) * (v - y[i]); }, 0); };
+  function laneColors(ids) {
+    return ids.reduce(function (used, id) {
+      const own = CHAR.color(id), free = LANES.filter(function (c) { return used.indexOf(c) < 0; });
+      return used.concat(free.reduce(function (best, c) { return apart(c, own) < apart(best, own) ? c : best; }));
+    }, []);
   }
+  const man = function (x) { return Math.round(x * START).toLocaleString('ko-KR') + '만'; };
+  const traders = function (run) { return run.results.filter(function (r) { return r.task === 'direction' && r.daily; }); };
 
-  function cumOf(ret) {
-    const out = new Array(ret.length);
-    let c = 1;
-    for (let i = 0; i < ret.length; i++) { c *= (1 + ret[i]); out[i] = c; }
-    return out;
+  function rule(el) {
+    App.head(el, 'AI 말대로 사고팔아 봅니다', '시작은 1,000만 원');
+    const g = App.add(el, '', 'steps3');
+    const step = function (ch, mood, b, p) { App.add(g, CHAR.svg(ch, mood) + '<b>' + b + '</b><p>' + p + '</p>', 'card'); };
+    const arrow = function () { App.add(g, App.icon('arrow'), 'ic', 'i'); };
+    step('mlp', 'happy', '“내일 오른다!”', '전부 주식을 삽니다'); arrow();
+    step('mlp', 'sad', '“내릴 것 같아”', '전부 팔고 현금으로 쉽니다'); arrow();
+    step('coin', 'flat', '사고팔 때마다', '거래비용 ' + (RUN.cfg.costBps / 100).toFixed(2) + '%를 냅니다');
   }
 
   /* ------------------------------------------------------------------------
-   *  결과 화면
+   *  자산 경주
    * ----------------------------------------------------------------------*/
-  function resultPanels(host, run) {
-    const dir = run.results.filter(function (r) { return r.task === 'direction' && r.daily; });
-    if (!dir.length) {
-      host.appendChild(App.note('방향 예측 모델을 하나 이상 골라 학습해야 모의투자를 할 수 있습니다.', 'warn'));
-      return;
-    }
-    const bh = dir[0].daily.bh;
-    const dates = dir[0].daily.dates;
-    const bhPerf = M.perf(bh);
-
-    dir.sort(function (a, b) { return (b.agg.sharpe.mean || -9) - (a.agg.sharpe.mean || -9); });
-
-    /* --- 자산곡선 ------------------------------------------------------ */
-    const p1 = App.panel('자산곡선', { detail: false,
-      sub: CAPITAL.toLocaleString('ko-KR') + '원으로 시작해 ' + run.config.ticker + '을 매매했다면'
+  function meanCurve(r) {
+    const curves = r.runs.map(function (x) {
+      let c = 1;
+      return Array.from(x.daily.ret, function (v) { c *= 1 + v; return c; });
     });
-    // 기준선은 아래 회색 점선 하나로 충분합니다(같은 선을 두 번 그리면 헷갈립니다).
-    const series = [];
-    dir.filter(function (r) { return !r.baseline; }).slice(0, 5).forEach(function (r, i) {
-      series.push({ name: r.name, values: cumOf(r.daily.ret).map(function (v) { return v * CAPITAL; }),
-        color: C.seriesColor(i) });
+    return [1].concat(curves[0].map(function (_, i) { return U.mean(curves.map(function (c) { return c[i]; })); }));
+  }
+  function race(el, run) {
+    const all = traders(run), hold = all.filter(function (r) { return r.id === 'buyhold'; })[0];
+    const ai = all.filter(function (r) { return !r.baseline; })
+      .sort(function (a, b) { return b.agg.total.mean - a.agg.total.mean; }).slice(0, RACERS);
+    const colors = ['#16181d'].concat(laneColors(ai.map(function (r) { return r.id; })));
+    const lines = [hold].concat(ai).map(function (r, i) {
+      return { id: r.id, values: meanCurve(r), color: colors[i], dash: r === hold, svg: CHAR.svg(r.id) };
     });
-    series.push({ name: '바이앤홀드(그냥 사서 들고 있기)',
-      values: cumOf(bh).map(function (v) { return v * CAPITAL; }),
-      color: C.mutedColor(), dash: [5, 4], width: 2 });
-
-    const cv = U.el('canvas');
-    cv.style.height = '26rem';
-    p1.body.appendChild(cv);
-    p1.body.appendChild(C.legend(series.map(function (s) {
-      return { name: s.name, color: s.color, dash: s.dash };
-    })));
-    p1.body.appendChild(App.note(
-      '회색 점선이 <b>아무것도 안 하고 그냥 들고 있었을 때</b>입니다. ' +
-      '중간에 점선을 앞서는 구간이 있어도, <b>끝에서 점선 아래</b>라면 아무것도 안 한 쪽이 더 번 것입니다. ' +
-      '아무 일도 안 하는 쪽이 수수료도 안 들고 마음도 편하니까요.'));
-    p1.body.appendChild(App.note(
-      '<b>다섯 겹의 시험 구간을 이어 붙인 곡선입니다.</b> 각 구간은 그 앞의 과거로만 학습한 ' +
-      '모델이 만든 것이라, 실제로 그때그때 굴렸다면 이랬을 것이라는 뜻에 가깝습니다.'));
-    App.stash(host, p1);
-    setTimeout(function () {
-      C.line(cv, { labels: dates, series: series, yFmt: function (v) { return U.compact(v); } });
-    }, 0);
-
-    /* --- 성과 표 ------------------------------------------------------- */
-    const p2 = App.panel('성과 비교', { detail: false, sub: '거래비용 편도 ' + (run.config.costBps / 100).toFixed(2) + '% 적용 후' });
-    const rows = dir.map(function (r) {
-      const a = r.agg;
-      const trades = Math.round(a.turnover.mean * a.n.mean);
-      const row = [
-        nameCell(r),
-        U.won(CAPITAL * (1 + a.total.mean)),
-        App.chg(a.total.mean, 1),
-        U.pct(a.cagr.mean, 2),
-        U.fmt(a.sharpe.mean, 2),
-        U.pct(a.mdd.mean, 1),
-        U.pct(a.exposure.mean, 0),
-        U.comma(trades) + '회',
-        U.fmt(r.agg.auc.mean, 3)
-      ];
-      if (r.baseline) row.__cls = 'muted';
-      return row;
+    const lead = ai[0], name = App.short(lead.id), win = lead.agg.total.mean > hold.agg.total.mean;
+    const head = App.head(el, '출발!', run.config.ticker + ' · 가장 많이 번 모델 ' + ai.length + '종과 바이앤홀드(사서 그냥 들고 있기, 검은 점선)');
+    const title = head.querySelector('h1');
+    const box = App.add(el, '', 'race');
+    const r = FX.race(box, lines, {
+      dates: [hold.daily.dates[0]].concat(Array.from(hold.daily.dates)), fmt: man, seconds: 10,
+      onEnd: function () { title.textContent = win ? name + App.josa(name, '이', '가') + ' 1등으로 들어왔습니다' : '바이앤홀드가 이겼습니다'; }
     });
-    p2.body.appendChild(App.table([
-      { label: '모델', width: '20%' },
-      { label: '최종 자산 ' + App.dir('up'), num: true },
-      { label: '총수익률 ' + App.dir('up'), num: true },
-      { label: 'CAGR ' + App.dir('up'), num: true },
-      { label: '샤프 ' + App.dir('up'), num: true },
-      { label: 'MDD ' + App.dir('up'), num: true },
-      { label: '투자 비중', num: true },
-      { label: '매매 횟수 ' + App.dir('down'), num: true },
-      { label: 'AUC ' + App.dir('up'), num: true }
-    ], rows, { scroll: true }));
+    const go = function () { title.textContent = '출발!'; r.play(); };
+    App.row(el, [App.btn('다시 달리기', { kind: 'soft', icon: 'replay', onClick: go }),
+      App.more('투자 성과 표', function () { return D().perf(run); }),
+      App.more('날짜별 자산곡선', function () { return D().curves(run); })]);
+    const t = setTimeout(go, 350);
+    return function () { clearTimeout(t); r.stop(); };
+  }
 
-    p2.body.appendChild(App.formula(
-      '<b>CAGR</b> — 연평균 복리 수익률. 총수익률을 기간으로 나눈 것이 아니라, ' +
-      '"매년 몇 %씩 불어난 셈인가"입니다.<br>' +
-      '<b>샤프지수</b> — 수익을 변동성으로 나눈 값. 같은 10%를 벌어도 마음 졸이며 번 10%와 ' +
-      '편안하게 번 10%는 다르다는 뜻입니다. 1을 넘으면 훌륭합니다.<br>' +
-      '<b>MDD(최대낙폭)</b> — 고점에서 얼마나 깊게 떨어졌는가. −40%면 자산이 한때 반토막 ' +
-      '가까이 났다는 뜻입니다. 이걸 견딜 수 있는지가 실제로는 수익률보다 중요합니다.<br>' +
-      '<b>투자 비중</b> — 전체 날 중 실제로 주식을 들고 있던 날의 비율. 100%면 늘 들고 있었다는 뜻.',
-      '이 지표들이 무슨 뜻인가'));
-
-    // AUC 순위와 샤프 순위가 다르다는 것을 직접 보여 줍니다.
-    const byAuc = dir.slice().sort(function (a, b) { return b.agg.auc.mean - a.agg.auc.mean; });
-    const bySharpe = dir.slice().sort(function (a, b) { return b.agg.sharpe.mean - a.agg.sharpe.mean; });
-    if (byAuc.length > 1 && byAuc[0].id !== bySharpe[0].id) {
-      p2.body.appendChild(App.note(
-        '<b>보세요.</b> 가장 잘 맞힌 모델은 <b>' + U.escape(byAuc[0].name) + '</b>(AUC ' +
-        U.fmt(byAuc[0].agg.auc.mean, 3) + ')인데, 돈을 가장 잘 번 모델은 <b>' +
-        U.escape(bySharpe[0].name) + '</b>(샤프 ' + U.fmt(bySharpe[0].agg.sharpe.mean, 2) + ')입니다. ' +
-        '둘은 다른 모델입니다. 이것이 이 화면의 핵심입니다.', 'ok'));
-    }
-    App.stash(host, p2);
-
-    /* --- 거래비용 민감도 ------------------------------------------------ */
-    const p3 = App.panel('거래비용을 바꾸면', { detail: false,
-      sub: '백테스트에서 살아남은 전략의 절반은 여기서 죽습니다'
-    });
-    p3.body.appendChild(App.note(
-      '모델을 다시 학습하지 않습니다. 이미 나온 예측 확률에 <b>비용만 다시 물려</b> ' +
-      '계산한 것입니다. 자주 갈아타는 모델일수록 오른쪽으로 갈수록 빠르게 무너집니다.'));
-
-    const chead = [{ label: '모델', width: '20%' }];
-    COSTS.forEach(function (c) {
-      chead.push({ label: '편도 ' + (c / 100).toFixed(2) + '%', num: true });
-    });
-    chead.push({ label: '매매 횟수', num: true });
-
-    const crows = dir.map(function (r) {
-      const cells = [nameCell(r)];
-      COSTS.forEach(function (cost) {
-        const bt = EXP.backtest(r.pred.proba, r.daily.bh, run.config.threshold, cost);
-        const perf = M.perf(bt.ret);
-        const beat = perf.cagr > bhPerf.cagr;
-        cells.push('<span class="' + (perf.cagr > 0 ? (beat ? 'up' : '') : 'down') + '">' +
-          U.pct(perf.cagr, 1) + '</span>');
+  /* ------------------------------------------------------------------------
+   *  거래비용을 바꾸면
+   * ----------------------------------------------------------------------*/
+  //  시험(폴드)마다 현금에서 새로 시작하므로, 성적표와 똑같이 시험별로 끊어 계산합니다
+  function totalAt(r, bps, threshold) {
+    return U.mean(r.runs.map(function (x) {
+      let at = 0, c = 1;
+      x.folds.forEach(function (f) {
+        const to = at + f.n;
+        EXP.backtest(x.pred.proba.slice(at, to), x.daily.bh.slice(at, to), threshold, bps).ret.forEach(function (v) { c *= 1 + v; });
+        at = to;
       });
-      cells.push(U.comma(Math.round(r.agg.turnover.mean * r.agg.n.mean)) + '회');
-      if (r.baseline) cells.__cls = 'muted';
-      return cells;
-    });
-    p3.body.appendChild(App.table(chead, crows, { scroll: true }));
-    p3.body.appendChild(App.note(
-      '초록색은 그 비용에서도 바이앤홀드를 이겼다는 뜻입니다. ' +
-      '현실의 개인 투자자 비용은 <b>편도 0.1~0.25%</b> 정도입니다(수수료 + 세금 + 슬리피지). ' +
-      '그 칸에서 초록이 없다면, 이 전략들은 현실에서 돈을 벌지 못합니다.', 'warn'));
-    App.stash(host, p3);
-
-    /* --- 버튼으로 열기 --------------------------------------------------
-     *  그래프와 표를 한 화면에 모두 펼쳐 두면 강의실에서는 아무것도 읽히지
-     *  않습니다. 버튼만 깔아 두고 하나씩 팝업으로 띄웁니다. */
-    /* --- 한눈에 -------------------------------------------------------- */
-    const bhCum = cumOf(bh), bhTot = bhCum[bhCum.length - 1] - 1;
-    const ai = dir.filter(function (r) { return !r.baseline && r.agg && r.agg.total; });
-    let top = ai[0];
-    ai.forEach(function (r) { if (r.agg.total.mean > top.agg.total.mean) top = r; });
-    const beat = ai.filter(function (r) { return r.agg.total.mean > bhTot; }).length;
-    const man = function (tot) { return Math.round(CAPITAL * (1 + tot) / 1e4); };
-    host.appendChild(App.sect('1,000만 원으로 시작했다면', run.config.ticker + ' · 거래비용 편도 ' +
-      (run.config.costBps / 100).toFixed(2) + '% 반영'));
-    host.appendChild(App.bigstats([
-      { k: '그냥 사서 들고 있기', v: man(bhTot), unit: '만 원', sep: true, icon: 'coin', color: '#64748b',
-        d: '자산곡선의 회색 점선' },
-      { k: 'AI 중 1등', v: top ? man(top.agg.total.mean) : NaN, unit: '만 원', sep: true, icon: 'trade', color: '#c2410c',
-        d: top ? U.escape(top.name) : '—' },
-      { k: '끝까지 점선을 이긴 모델', v: beat, unit: '/ ' + ai.length, icon: 'flag',
-        color: beat ? '#047857' : '#c62828', d: '중간에 앞선 것은 치지 않습니다' }
-    ]));
-
-    host.appendChild(App.launcher([
-      { title: '자산곡선', icon: 'chart',
-        sub: CAPITAL.toLocaleString('ko-KR') + '원으로 시작했다면 자산이 어떻게 움직였는가',
-        onClick: function () { App.openPanel(p1); } },
-      { title: '성과 비교', icon: 'scale',
-        sub: '연수익 · 샤프지수 · 최대낙폭 · 매매 횟수를 모델별로',
-        onClick: function () { App.openPanel(p2); } },
-      { title: '거래비용을 바꾸면', icon: 'coin',
-        sub: '편도 0%에서 0.50%까지, 비용만 다시 물려 계산',
-        onClick: function () { App.openPanel(p3); } }
-    ]));
-
-    /* --- 다음 --------------------------------------------------------- */
-    const p4 = App.panel('다음 단계', { detail: false });
-    p4.body.appendChild(App.note(
-      '평균 성과만으로는 <b>언제</b> 벌고 <b>언제</b> 잃었는지 알 수 없습니다. ' +
-      '국면 분석에서 상승장·횡보장·고변동 구간으로 나눠 보면, 모델마다 잘하는 상황이 ' +
-      '따로 있다는 것이 드러납니다.'));
-    const b = U.el('button', 'btn primary', '국면 분석으로 →');
-    b.addEventListener('click', function () { App.go('regime'); });
-    p4.body.appendChild(b);
-    host.appendChild(p4);
+      return c;
+    }));
+  }
+  function fees(el, run) {
+    const all = traders(run), hold = all.filter(function (r) { return r.id === 'buyhold'; })[0];
+    const others = all.filter(function (r) { return !r.baseline; });
+    const compute = function (bps) {
+      const base = totalAt(hold, bps, run.config.threshold);
+      return { base: base, items: others.map(function (r) {
+        const v = totalAt(r, bps, run.config.threshold);
+        return { id: r.id, v: v - base, text: man(v) };
+      }).sort(function (a, b) { return b.v - a.v; }) };
+    };
+    const first = compute(run.config.costBps);
+    const title = App.head(el, '', '거래비용만 바꿔 다시 계산합니다. 자주 사고파는 모델일수록 빨리 무너집니다').querySelector('h1');
+    const order = first.items.map(function (x) { return x.id; });
+    const label = function (c) { return '바이앤홀드<br>' + man(c.base); };
+    const say = function (c) {
+      const n = c.items.filter(function (x) { return x.v > 0; }).length;
+      title.textContent = n ? '바이앤홀드보다 더 번 모델은 ' + n + '종' : '바이앤홀드를 넘은 모델이 없습니다';
+    };
+    App.row(el, [App.add(U.el('div'), '거래비용', 'fee-t', 'b'), App.seg([[0, '없음'], [5, '0.05%'], [10, '0.10%'], [25, '0.25%'], [50, '0.50%']], run.config.costBps, function (bps) {
+      const c = compute(bps);
+      say(c);
+      tw.update(order.map(function (id) { return c.items.filter(function (x) { return x.id === id; })[0]; }), label(c));
+    }, '거래비용')], 'fee-row');
+    const tw = App.towers(el, first.items, label(first));
+    say(first);
+    App.row(el, [App.more('거래비용별 연수익 표', function () { return D().costs(run); })]);
+    return tw.stop;
   }
 
-  /* ------------------------------------------------------------------------
-   *  아직 실험을 안 돌렸을 때
-   * ----------------------------------------------------------------------*/
-  function emptyPanel(host) {
-    const p = App.panel('먼저 모델을 학습해야 합니다', { detail: false });
-    p.body.appendChild(App.note(
-      '모의투자는 학습된 모델이 낸 신호를 그대로 따라 매매한 결과입니다. ' +
-      '<b>학습 실험실</b>에서 모델을 골라 돌리고 오시거나, 아래 버튼으로 기본 설정으로 지금 돌릴 수 있습니다.'));
-    const row = U.el('div');
-    row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-    const b1 = U.el('button', 'btn primary big' + (S.running ? '' : ' go'), S.running ? '학습 중…' : '▶  기본 설정으로 지금 돌리기');
-    b1.disabled = S.running;
-    b1.addEventListener('click', async function () {
-      S.running = true; S.err = null; draw(host);
-      await U.yield_();
-      try {
-        await EXP.run(['logistic', 'ridge', 'knn', 'forest', 'boosting', 'mlp'], {},
-          function (s) { if (S.prog) S.prog(s); });
-      } catch (e) { S.err = e.message; console.error(e); }
-      S.running = false; draw(host);
-    });
-    row.appendChild(b1);
-    const b2 = U.el('button', 'btn', '학습 실험실로 →');
-    b2.addEventListener('click', function () { App.go('lab'); });
-    row.appendChild(b2);
-    p.body.appendChild(row);
-
-    if (S.running) {
-      const bar = U.el('div', 'progress');
-      const inner = U.el('i');
-      bar.appendChild(inner);
-      const lab = U.el('div', 'progress-label', '준비 중…');
-      p.body.appendChild(bar);
-      p.body.appendChild(lab);
-      S.prog = function (s) {
-        inner.style.width = (s.total ? s.done / s.total * 100 : 0).toFixed(1) + '%';
-        lab.textContent = s.done + ' / ' + s.total + ' · ' + s.label;
-      };
-    }
-    if (S.err) p.body.appendChild(App.note(U.escape(S.err), 'bad'));
-    return p;
-  }
-
-  /* ------------------------------------------------------------------------
-   *  그리기
-   * ----------------------------------------------------------------------*/
-  let hostRef = null;
-  function draw(host) {
-    hostRef = host;
-    host.innerHTML = '';
-    host.appendChild(App.intro(
-      '잘 맞히는 모델이 곧 <b>돈을 버는 모델은 아니라는 것</b>을 직접 확인합니다.',
-      '예측이 51%만 맞아도 큰 수익이 날 수 있고, 55%를 맞혀도 거래비용에 다 먹힐 수 있습니다. ' +
-      '규칙은 단순합니다 — 오른다고 하면 사고, 아니면 현금으로 쉽니다.'
-    ));
-    if (!App.needFullData(host)) return;
-
-    const run = EXP.last;
-    if (!run) { host.appendChild(emptyPanel(host)); return; }
-    resultPanels(host, run);
-    App.animate(host);
-  }
-
-  App.register('trade', {
-    render: function (host) { draw(host); },
-    onFullData: function () { if (hostRef) draw(hostRef); }
-  });
+  App.register('trade', { scenes: [
+    { t: '투자 규칙', draw: rule },
+    RUN.scene('자산 경주', race),
+    RUN.scene('거래비용의 힘', fees)
+  ] });
 })(window.QL = window.QL || {});

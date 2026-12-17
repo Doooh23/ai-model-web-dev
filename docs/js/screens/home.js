@@ -1,129 +1,219 @@
 /* ============================================================================
- *  home.js — 시작하기
+ *  home.js — 0단계: 표지 · 맞히기 게임 · 연구 문제 · 공정한 비교
  *
- *  발표 첫 화면입니다. 글을 읽게 하기보다 세 가지를 '보여' 줍니다.
- *    ① 큰 질문 하나 — "AI는 내일 주가를 맞힐 수 있을까?"
- *    ② 실험의 규모 — 모델 수·기간·종목 수가 숫자로 올라갑니다
- *    ③ 진행 순서 — 누르고 싶게 생긴 단계 카드 일곱 장
+ *  청중이 첫 1분 안에 손을 들게 만드는 것이 목적입니다. 설명보다 먼저
+ *  "당신이라면 맞힐 수 있습니까?"를 묻고, 같은 문제를 푼 AI 와 비교합니다.
+ *  문제는 전부 실제 주가에서 무작위로 뽑습니다(유리한 문제만 고르지 않습니다).
  * ==========================================================================*/
 (function (root) {
   'use strict';
-  const U = root.U, App = root.App, DATA = root.DATA, REG = root.REG, PRED = root.PRED;
+  const U = root.U, App = root.App, FX = root.FX, REG = root.REG, DATA = root.DATA, PRED = root.PRED, CHAR = root.CHAR;
 
-  const ORDER = [
-    { id: 'models',   n: 1, c: '#7c3aed', rgb: '124,58,237', t: '모델 도감',   d: '30개 모델이 각각 어떤 원리로 답을 내는지 그림으로 봅니다.' },
-    { id: 'universe', n: 2, c: '#0369a1', rgb: '3,105,161',  t: '종목 선정',   d: '나스닥100에서 기준을 통과한 종목만 골라 시험지를 만듭니다.' },
-    { id: 'lab',      n: 3, c: '#0f766e', rgb: '15,118,110', t: '학습 실험실', d: '버튼 하나로 모든 모델을 똑같은 조건에서 한꺼번에 학습시킵니다. 이 사이트의 심장입니다.', featured: true },
-    { id: 'trade',    n: 4, c: '#c2410c', rgb: '194,65,12',  t: '모의투자',    d: '모델 말대로 사고팔았다면 돈을 벌었을까?' },
-    { id: 'regime',   n: 5, c: '#1d4ed8', rgb: '29,78,216',  t: '국면 분석',   d: '상승장·횡보장·고변동장으로 나누면 순위가 바뀔까?' },
-    { id: 'score',    n: 6, c: '#a16207', rgb: '161,98,7',   t: '종합 점수표', d: '기준선을 0점으로 놓고 네 가지 축으로 채점합니다.' },
-    { id: 'learn',    n: 7, c: '#15803d', rgb: '21,128,61',  t: '배우기',      d: 'AUC, p값, 샤프지수… 막히는 말은 여기서.' }
-  ];
-  const ICON_OF = { models: 'models', universe: 'universe', lab: 'lab', trade: 'trade', regime: 'regime', score: 'score', learn: 'learn' };
+  const ROUNDS = 5;          // 한 판에 푸는 문제 수
+  const LOOKBACK = 40;       // 그래프로 보여 주는 거래일 수
+  const RIVAL = 'lstm';      // 함께 푸는 AI (미리 학습해 둔 실제 예측을 씁니다)
 
-  let hostRef = null;
+  /* ------------------------------------------------------------------------
+   *  표지
+   * ----------------------------------------------------------------------*/
+  function cover(el) {
+    App.head(el, 'AI는 내일 주가를<br>맞힐 수 있을까?', 'AI 기반 시계열 분석을 통한 경제 흐름 예측 모델 연구');
+    App.add(el, 'AI·통계 모델 ' + REG.list({}).length + '종을 똑같은 조건에서 비교했습니다', 'lead sub', 'p');
+    App.nudge();
+    App.crowd(el);
+  }
 
-  function journey() {
-    const g = U.el('div', 'journey');
-    ORDER.forEach(function (s, i) {
-      const b = U.el('button', 'jcard reveal' + (s.featured ? ' featured' : ''));
-      b.style.setProperty('--jc', s.c);
-      b.style.setProperty('--jc-rgb', s.rgb);
-      b.style.setProperty('--d', (i * 0.06) + 's');
-      b.innerHTML =
-        '<span class="jn">' + s.n + '</span>' +
-        '<span class="jic">' + App.icon(ICON_OF[s.id]) + '</span>' +
-        '<span class="jt">' + U.escape(s.t) + '</span>' +
-        '<span class="jd">' + U.escape(s.d) + '</span>' +
-        '<span class="jgo">열어 보기 →</span>';
-      b.addEventListener('click', function () { App.go(s.id); });
-      g.appendChild(b);
+  /* ------------------------------------------------------------------------
+   *  게임 — 문제 만들기
+   * ----------------------------------------------------------------------*/
+  function allQuestions() {
+    const d = PRED.state.data, m = d && d.models && d.models[RIVAL];
+    if (!m) return [];
+    const at = {};
+    DATA.state.dates.forEach(function (x, i) { at[x] = i; });
+    const out = [];
+    Object.keys(m.pred).forEach(function (t) {
+      const close = DATA.state.close[t], p = m.pred[t];
+      if (!close) return;
+      p.v.forEach(function (v, k) {
+        const i = at[d.dates[p.i0 + k]];
+        if (v === null || !isFinite(v) || i === undefined || i < LOOKBACK) return;
+        if (!(close[i] > 0) || !(close[i + 1] > 0)) return;
+        out.push({ t: t, i: i, ai: v > 0.5, up: close[i + 1] > close[i], ret: close[i + 1] / close[i] - 1 });
+      });
     });
-    return g;
+    return out;
+  }
+  function drawQuestions(pool) {
+    const left = pool.slice(), out = [];
+    while (out.length < ROUNDS && left.length) out.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
+    return out;
   }
 
-  function tile(icon, t, d, color, tint) {
-    const el = U.el('div', 'tile reveal');
-    if (color) { el.style.setProperty('--tc', color); el.style.setProperty('--tc-t', tint); }
-    el.innerHTML = '<span class="tic">' + App.icon(icon) + '</span>' +
-      '<div><div class="tt">' + t + '</div><div class="td">' + d + '</div></div>';
-    return el;
-  }
-
-  function draw(host) {
-    hostRef = host;
-    host.innerHTML = '';
-
-    /* ① 큰 질문 */
-    host.appendChild(App.hero({
-      lead: '모델 <b>30개</b>에게 똑같은 문제를 내고, <b>공정하게</b> 채점했습니다.',
-      more: '이 사이트는 "가장 좋은 모델" 하나를 뽑지 않습니다. 동전 던지기나 "그냥 사서 들고 있기" 같은 ' +
-        '<b>기준선</b>을 0점으로 놓고, 그보다 나은지를 봅니다. 방향 예측·변동성 예측·국면별로 승자가 다를 수 있기 때문입니다.',
-      moreLabel: '어떻게 비교하나요?',
-      actions: [
-        { text: '실험 시작하기', primary: true, onClick: function () { App.go('lab'); } },
-        { text: '모델 도감 보기', onClick: function () { App.go('models'); } }
-      ]
-    }));
-
-    /* ② 실험 규모 */
-    const m = DATA.state.meta || {};
-    const sum = REG.summary();
-    const d0 = m.first_date || DATA.state.dates[0], d1 = m.last_date || DATA.state.dates[DATA.state.dates.length - 1];
-    const years = (d0 && d1) ? Math.round((new Date(d1) - new Date(d0)) / (365.25 * 864e5)) : NaN;
-    host.appendChild(App.bigstats([
-      { k: '비교한 모델', v: sum.total, unit: '개', icon: 'models', color: '#7c3aed',
-        d: '선형회귀부터 딥러닝·기준선까지' },
-      { k: '주가 데이터', v: years, unit: '년', icon: 'calendar', color: '#0369a1',
-        d: (d0 || '—') + ' ~ ' + (d1 || '—') },
-      { k: '나스닥 종목', v: +(m.n_tickers || DATA.state.tickers.length), unit: '개', icon: 'building', color: '#0f766e',
-        d: '나스닥100 + 시장 지표' },
-      { k: '거래일', v: +(m.n_days || DATA.state.dates.length), unit: '일', icon: 'chart', color: '#c2410c', sep: true,
-        d: '평일마다 자동으로 갱신' }
-    ]));
-
-    /* ③ 진행 순서 */
-    host.appendChild(App.sect('이 순서대로 둘러보세요', '카드를 누르면 그 단계로 갑니다'));
-    host.appendChild(journey());
-
-    /* ④ 알아 둘 것 */
-    host.appendChild(App.sect('공정하게 비교하려고 지킨 것', '결과를 보기 전에 먼저 알아 두세요'));
-    const tiles = U.el('div', 'tiles');
-    tiles.appendChild(tile('eyeoff', '미래 정보 차단',
-      '학습과 시험은 항상 시간순. 데이터를 뒤섞는 기능은 아예 없습니다.', '#0f766e', '#e3f5f2'));
-    tiles.appendChild(tile('scale', '모두 같은 조건',
-      '같은 종목·같은 기간·같은 입력값·같은 시드로 겨룹니다.', '#4f46e5', '#eef0ff'));
-    tiles.appendChild(tile('coin', '거래비용 반영',
-      '사고팔 때마다 0.1%씩, 모든 모델에 똑같이 뗍니다.', '#c2410c', '#fdeee4'));
-    tiles.appendChild(tile('warn', '생존 편향 있음',
-      '지금 나스닥100에 남은 회사만 담겨 있어 과거가 실제보다 좋아 보입니다.', '#a15c00', '#fff5e3'));
-    host.appendChild(tiles);
-
-    /* ⑤ 더 보기 */
-    const duo = U.el('div', 'duo');
-    const g1 = U.el('button', 'dcard reveal');
-    g1.innerHTML = '<span class="dic">' + App.icon('guide') + '</span><span><span class="dt">사용설명서</span>' +
-      '<span class="dd" style="display:block">주식·AI·통계를 몰라도 10분이면 따라올 수 있습니다.</span></span>';
-    g1.addEventListener('click', function () { App.go('guide'); });
-    duo.appendChild(g1);
-    const g2 = U.el('a', 'dcard reveal');
-    g2.href = 'verdict.html';
-    g2.innerHTML = '<span class="dic">' + App.icon('flag') + '</span><span><span class="dt">결론만 빠르게</span>' +
-      '<span class="dd" style="display:block">LSTM·ARIMA·랜덤포레스트·로지스틱 네 모델만 놓고 판정합니다.</span></span>';
-    duo.appendChild(g2);
-    host.appendChild(duo);
-
-    if (PRED && PRED.state.loaded && !PRED.state.ok) {
-      host.appendChild(App.note('사전 학습 결과 파일(<code>data/predictions.json</code>)이 아직 없습니다. ' +
-        '브라우저에서 직접 돌리는 모델만 비교할 수 있습니다.', 'warn'));
+  /* ------------------------------------------------------------------------
+   *  게임 — 그래프
+   * ----------------------------------------------------------------------*/
+  function chart(svg, q, revealed) {
+    const r = svg.getBoundingClientRect(), W = Math.max(200, r.width), H = Math.max(120, r.height), s = W / 1100;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    const px = DATA.state.close[q.t].slice(q.i - LOOKBACK + 1, q.i + 2);
+    const seen = px.slice(0, LOOKBACK).filter(function (v) { return v > 0; }), n = seen.length;
+    const range = revealed ? seen.concat([px[LOOKBACK]]) : seen;      // 정답을 축 높이로 흘리지 않습니다
+    const lo = Math.min.apply(null, range), hi = Math.max.apply(null, range);
+    const X = function (k) { return 20 * s + k / n * (W - 130 * s); };
+    const Y = function (v) { return H - 50 * s - (v - lo) / (hi - lo || 1) * (H - 100 * s); };
+    const pts = seen.map(function (v, k) { return X(k).toFixed(1) + ' ' + Y(v).toFixed(1); });
+    const lx = X(n - 1), ly = Y(seen[n - 1]);
+    let end;
+    if (revealed) {
+      const c = q.up ? 'var(--rise)' : 'var(--fall)', nx = X(n) + 40 * s, ny = Y(px[LOOKBACK]);
+      end = '<path d="M' + lx + ' ' + ly + 'L' + nx + ' ' + ny + '" stroke="' + c + '" stroke-width="' + 14 * s + '" stroke-linecap="round"/>' +
+        '<circle cx="' + nx + '" cy="' + ny + '" r="' + 20 * s + '" fill="' + c + '"/>';
+    } else {
+      end = '<circle cx="' + lx + '" cy="' + ly + '" r="' + 14 * s + '" fill="#16181d"/>' +
+        '<text x="' + (lx + 72 * s) + '" y="' + (ly + 34 * s) + '" font-family="Jua" font-size="' + 100 * s + '" text-anchor="middle" fill="#16181d">?</text>';
     }
-    host.appendChild(App.note('교육·연구용 사이트입니다. 이 결과로 실제 투자를 하면 안 됩니다.', 'bad'));
-
-    App.animate(host);
+    svg.innerHTML = '<path d="M' + pts.join('L') + '" fill="none" stroke="#16181d" stroke-width="' + 8 * s + '" stroke-linejoin="round" stroke-linecap="round"/>' + end;
   }
 
-  App.register('home', {
-    render: function (host) { draw(host); },
-    onFullData: function () { if (hostRef && root.App.screen === 'home') draw(hostRef); }
-  });
+  /* ------------------------------------------------------------------------
+   *  게임 — 진행
+   * ----------------------------------------------------------------------*/
+  const mark = function (ok) { return '<i class="mark ' + (ok ? 'ok' : 'no') + '">' + App.icon(ok ? 'check' : 'cross') + '</i>'; };
+  const word = function (up) { return up ? '<span class="rise">오른다</span>' : '<span class="fall">내린다</span>'; };
+
+  function rivals(side, rows) {
+    side.innerHTML = '';
+    rows.forEach(function (r) {
+      App.add(side, r.face + '<p>' + r.name + '<br>' + word(r.said) + '</p><span class="rival-r">' + mark(r.ok) + '<strong>' + r.score + '</strong></span>', 'rival');
+    });
+  }
+
+  function game(el) {
+    if (!App.needFullData(el)) return;
+    const pool = allQuestions();
+    if (!pool.length) {
+      App.head(el, '문제를 만들지 못했습니다', '미리 학습한 예측 파일을 읽지 못했습니다. 새로고침해 주세요.');
+      return;
+    }
+    const qs = drawQuestions(pool);
+    let score = { me: 0, ai: 0, coin: 0 };
+    const title = App.head(el, '', '사람, AI, 동전 던지기가 똑같은 ' + ROUNDS + '문제를 풀어 대결합니다').querySelector('h1');
+    const box = App.add(el, '', 'game');
+    const left = App.add(box, '<div class="game-cap"></div><svg class="px" aria-hidden="true"></svg>', 'card game-chart');
+    const side = App.add(box, '', 'game-side');
+    const svg = left.querySelector('svg'), cap = left.querySelector('.game-cap');
+
+    //  다섯 문제를 다 풀 때까지 아래 단추는 '다음 문제'로만 쓰입니다
+    function ask(n) {
+      App.gate({});
+      title.textContent = '다음 날, 오를까 내릴까?';
+      cap.innerHTML = '<span>나스닥 종목의 실제 주가 ' + LOOKBACK + '일</span><span>' + (n + 1) + ' / ' + qs.length + '</span>';
+      side.innerHTML = '';
+      [[true, 'r', 'up', '오른다'], [false, 'f', 'down', '내린다']].forEach(function (o) {
+        const b = App.add(side, '<i class="ic">' + App.icon(o[2]) + '</i>' + o[3], 'pick ' + o[1], 'button');
+        b.type = 'button';
+        b.addEventListener('click', function () { answer(n, o[0]); });
+      });
+      chart(svg, qs[n], false);
+    }
+    function answer(n, mine) {
+      const q = qs[n], flip = Math.random() < .5, last = n + 1 >= qs.length;
+      const ok = { me: mine === q.up, ai: q.ai === q.up, coin: flip === q.up };
+      score = { me: score.me + ok.me, ai: score.ai + ok.ai, coin: score.coin + ok.coin };
+      title.innerHTML = '정답은 ' + word(q.up);
+      cap.innerHTML = '<span>' + U.escape(q.t) + ' · ' + DATA.state.dates[q.i + 1] + '</span><span class="' + (q.up ? 'rise' : 'fall') + '">' +
+        (q.ret > 0 ? '+' : '') + (q.ret * 100).toFixed(1) + '%</span>';
+      chart(svg, q, true);
+      const said = { me: mine, ai: q.ai, coin: flip };
+      rivals(side, PLAYERS.map(function (p) {
+        return { name: p.name, face: CHAR.svg(p.ch, ok[p.key] ? 'happy' : 'sad'), said: said[p.key], ok: ok[p.key], score: score[p.key] + '개' };
+      }));
+      App.gate({ label: last ? '결과 보기' : '다음 문제', run: function () {
+        if (last) { App.gate(null); el.innerHTML = ''; result(el, score, pool); } else ask(n + 1);
+      } });
+    }
+    ask(0);
+  }
+
+  //  같은 다섯 문제를 푼 셋. 문제 화면과 결과 화면에서 같은 이름·같은 얼굴로 나옵니다
+  const PLAYERS = [
+    { key: 'me', ch: 'person', name: '사람', say: '여러분이 고른 답' },
+    { key: 'ai', ch: RIVAL, name: 'AI', say: '주가를 학습한 LSTM' },
+    { key: 'coin', ch: 'coin', name: '동전 던지기', say: '아무렇게나 찍기' }
+  ];
+  function winnerLine(won) {
+    if (won.length === PLAYERS.length) return '셋이 똑같이 맞혔습니다';
+    const last = won[won.length - 1].name, first = won[0].name;
+    if (won.length > 1) return first + App.josa(first, '과', '와') + ' ' + last + App.josa(last, '이', '가') + ' 공동 1등!';
+    return last + App.josa(last, '이', '가') + ' 가장 많이 맞혔습니다';
+  }
+
+  function result(el, s, pool) {
+    const top = Math.max(s.me, s.ai, s.coin);
+    const won = PLAYERS.filter(function (p) { return s[p.key] === top; });
+    App.head(el, winnerLine(won), '셋이 똑같은 ' + ROUNDS + '문제를 풀어 맞힌 개수입니다');
+    const row = App.add(el, '', 'verdict3');
+    PLAYERS.forEach(function (p) {
+      const first = s[p.key] === top;
+      App.add(row, (first ? '<i class="crown">1등</i>' : '') + CHAR.svg(p.ch, first ? 'happy' : 'flat') + '<b>' + p.name + '</b><p>' + p.say +
+        '</p><strong>' + s[p.key] + '<small>개 맞힘</small></strong>', 'card' + (first ? ' won' : ''));
+    });
+    everyQuestion(el, pool);
+    App.row(el, [App.btn('다시 하기', { kind: 'soft', icon: 'replay', onClick: App.refresh })]);
+    if (s.me === top) FX.confetti(el);
+  }
+  //  다섯 문제는 운이 크므로, 같은 문제를 전부 풀었을 때의 정답률을 덧붙입니다
+  function everyQuestion(el, pool) {
+    const rate = function (f) { return pool.filter(f).length / pool.length * 100; };
+    const pct = function (v) { return v.toFixed(1) + '%'; };
+    const box = App.add(el, '<p>' + ROUNDS + '문제는 운일 수 있습니다.<br>' + pool.length.toLocaleString('ko-KR') + '문제에서 맞힌 비율은?</p>', 'allq');
+    [['AI', rate(function (q) { return q.ai === q.up; })], ['동전 던지기', 50], ['무조건 ‘오른다’만', rate(function (q) { return q.up; })]].forEach(function (x) {
+      const b = App.add(box, '<span>' + x[0] + '</span><strong></strong>', '', 'div');
+      FX.countTo(b.querySelector('strong'), x[1], pct, 1400);
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   *  연구 문제 — 포스터 「서론」의 연구 문제 두 가지
+   * ----------------------------------------------------------------------*/
+  function questions(el) {
+    App.head(el, '두 가지를 알아봤습니다', '수업에서 배운 선형회귀를 주식 데이터에 적용해 보려는 데서 출발했습니다');
+    const g = App.add(el, '', 'twoq');
+    [[['logistic', 'forest', 'lstm'], '모델마다 다를까?', '서로 다른 AI 모델의 예측 성능과 모의투자 성과에는 어떤 차이가 있는가?'],
+      [['ridge', 'coin', 'garch'], '상황마다 다를까?', '예측 목적과 평가 기준, 종목 및 시장 상황에 따라 모델의 성능과 적합성은 어떻게 달라지는가?']].forEach(function (q) {
+      App.add(g, '<div class="team-art">' + q[0].map(function (id) { return CHAR.svg(id); }).join('') + '</div><b>' + q[1] + '</b><p>' + q[2] + '</p>', 'card');
+    });
+    App.row(el, [App.more('연구 배경과 목표', function () { return root.DET.home.why(); })]);
+  }
+
+  /* ------------------------------------------------------------------------
+   *  공정한 비교 — 포스터 「공정 비교 장치」와 「채점」. 눌러서 뒤집는 카드
+   * ----------------------------------------------------------------------*/
+  const RULES = [
+    ['data', '똑같은 입력값', '모든 모델이 같은 입력값 15개를 받습니다.'],
+    ['replay', '5번 반복해 평균', '무작위가 섞이는 모델은 5번 돌려 평균을 냅니다.'],
+    ['eyeoff', '미래 훔쳐보기 금지', '과거로만 배웁니다. 학습과 시험 사이도 6일 비웁니다.'],
+    ['cross', '무작위로 안 섞기', '시간순으로만 다섯 번 시험 봅니다. 무작위로 나누는 기능은 아예 없습니다.'],
+    ['sliders', '똑같은 거래비용', '사고팔 때마다 모두 0.10%를 냅니다.'],
+    ['scale', '0점은 기준선', '기준선보다 못하면 마이너스입니다. 우연인지는 p값으로 확인합니다.']
+  ];
+  function rules(el) {
+    App.head(el, '공정하게 비교하려면?', '카드를 눌러 뒤집어 보세요');
+    const g = App.add(el, '', 'flips');
+    RULES.forEach(function (r) {
+      const b = App.add(g, '<span class="flip-in"><span class="flip-side a"><i class="ic">' + App.icon(r[0]) + '</i><b>' + r[1] +
+        '</b></span><span class="flip-side b" aria-hidden="true"><span>' + r[2] + '</span></span></span>', 'flip-card', 'button');
+      b.type = 'button';
+      b.setAttribute('aria-label', r[1] + ': ' + r[2]);
+      b.addEventListener('click', function () { b.classList.toggle('on'); });
+    });
+  }
+
+  App.register('home', { scenes: [
+    { t: '시작', cls: 'cover', draw: cover },
+    { t: '맞혀 보기', full: true, draw: game },
+    { t: '연구 문제', draw: questions },
+    { t: '공정한 비교', draw: rules }
+  ] });
 })(window.QL = window.QL || {});
