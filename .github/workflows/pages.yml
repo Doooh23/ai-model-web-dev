@@ -117,6 +117,11 @@ jobs:
         with:
           path: docs
 
+      # 방금 올린 묶음이 깃허브 목록에 뜨기까지 몇 초 걸릴 때가 있습니다. 바로 배포하면
+      # 'No artifacts named "github-pages" were found' 로 실패해서 잠깐 기다립니다.
+      - name: 묶음이 등록되기를 기다림
+        run: sleep 20
+
       - name: 배포
         id: deployment
         uses: actions/deploy-pages@v4
