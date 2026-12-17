@@ -2,7 +2,7 @@
  *  tips.js — 용어에 자동으로 설명 달기
  *
  *  화면에 글이 그려지면 이 파일이 그 글을 훑어, glossary.js 에 있는 용어를
- *  찾아 점선 밑줄을 긋고 마우스를 올리면 뜻을 띄웁니다.
+ *  찾아 점선 밑줄을 긋고, 누르거나 마우스를 올리면 뜻을 띄웁니다.
  *  **화면 코드는 아무것도 하지 않습니다.** 화면을 새로 만들어도 자동으로 붙습니다.
  *
  *  ─ 왜 브라우저 기본 title 을 안 쓰는가 ──────────────────────────────────────
@@ -58,7 +58,7 @@
    *  뒤쪽은 조사로 흔히 쓰이는 한 글자만 허용합니다.)
    * ----------------------------------------------------------------------*/
   const WORDY = /[0-9A-Za-z가-힣]/;
-  const JOSA = '은는이가을를의에서와과로도만치나며라며야여합니다입니다';
+  const JOSA = '은는이가을를의에서와과로도만치나며라며야여합니다입니다보까부처';
 
   function okBefore(ch) { return !ch || !WORDY.test(ch); }
   function okAfter(s, i) {
@@ -154,9 +154,32 @@
   };
 
   /* ------------------------------------------------------------------------
+   *  장면 지켜보기 — 제목과 본문에 밑줄을 긋고, 제목이 도중에 바뀌면 다시 긋습니다
+   *
+   *  제목을 먼저 훑어야 같은 용어가 여러 번 나와도 큰 글자 쪽에 설명이 붙습니다.
+   *  장면을 떠날 때 부를 정리 함수를 돌려줍니다.
+   * ----------------------------------------------------------------------*/
+  const SCAN_WAIT = 150;
+  T.watch = function (scene) {
+    let timer = 0;
+    const eye = new MutationObserver(function () { if (!timer) timer = setTimeout(run, SCAN_WAIT); });
+    function run() {
+      timer = 0;
+      eye.disconnect();          // 우리가 그은 밑줄을 다시 감지하지 않도록
+      T.scan(scene.querySelector('h1'));
+      T.scan(scene);
+      if (current && !document.contains(current)) hide();
+      eye.observe(scene, { childList: true, subtree: true });
+    }
+    run();
+    return function () { clearTimeout(timer); eye.disconnect(); hide(); };
+  };
+
+  /* ------------------------------------------------------------------------
    *  말풍선 — 화면에 하나만 두고 옮겨 다닙니다
    * ----------------------------------------------------------------------*/
   let bubble = null, current = null, hideTimer = null;
+  let pinned = null;             // 눌러서 연 용어. 손가락으로 누르면 mouseover 도 함께 오므로 따로 기억합니다
 
   function ensure() {
     if (bubble) return bubble;
@@ -203,9 +226,10 @@
 
   function hide() {
     current = null;
+    pinned = null;
     if (bubble) bubble.classList.remove('on');
   }
-  function hideSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 90); }
+  function hideSoon() { clearTimeout(hideTimer); if (!pinned) hideTimer = setTimeout(hide, 90); }
 
   function wire() {
     document.addEventListener('mouseover', function (e) {
@@ -224,42 +248,18 @@
     // 휴대폰 — 손가락으로 눌렀을 때. 다른 곳을 누르면 닫힙니다.
     document.addEventListener('click', function (e) {
       const el = e.target.closest ? e.target.closest('.term, abbr.tip') : null;
-      if (el) { e.preventDefault(); (current === el) ? hide() : show(el); }
-      else hide();
+      if (!el || pinned === el) { hide(); return; }
+      e.preventDefault();
+      show(el);
+      pinned = el;
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
     window.addEventListener('scroll', hide, true);
     window.addEventListener('resize', hide);
   }
 
-  /* ------------------------------------------------------------------------
-   *  자동 감시
-   *
-   *  화면마다 다시 그리는 방식이 제각각이라(어떤 화면은 App.go 없이 스스로
-   *  다시 그립니다) 한 곳에서 붙잡으려면 DOM 을 지켜보는 편이 확실합니다.
-   *  우리가 만든 변화까지 감지해 되풀이하지 않도록, 훑는 동안에는 끕니다.
-   * ----------------------------------------------------------------------*/
-  let obs = null, pending = null;
-
-  function run() {
-    const host = document.getElementById('screen');
-    if (!host) return;
-    if (obs) obs.disconnect();
-    try { T.scan(host); } catch (e) { console.warn('용어 표시 실패', e); }
-    if (obs) obs.observe(host, { childList: true, subtree: true });
-  }
-
-  T.start = function () {
-    wire();
-    const host = document.getElementById('screen');
-    if (!host || !window.MutationObserver) { run(); return; }
-    obs = new MutationObserver(function () {
-      clearTimeout(pending);
-      pending = setTimeout(run, 60);          // 연달아 바뀌면 한 번만
-    });
-    obs.observe(host, { childList: true, subtree: true });
-    run();
-  };
+  //  장면은 app.js 가 T.watch 로, 시트는 stage.js 가 T.scan 으로 훑습니다.
+  T.start = wire;
 
   root.TIP = T;
 })(window.QL = window.QL || {});

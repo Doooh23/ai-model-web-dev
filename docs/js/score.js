@@ -385,19 +385,27 @@
      *  없다"는 이유로 유리해집니다. 실제로 처음 만들었을 때 변동성 모델이
      *  전체 1등을 했습니다. 문제를 아예 다르게 푸는 모델끼리는 비교하지
      *  않는 것이 맞습니다. */
+    const total = function (r) { return r.total === null || !isFinite(r.total) ? -1e9 : r.total; };
     const groups = {};
     rows.forEach(function (r) { (groups[r.task] = groups[r.task] || []).push(r); });
     Object.keys(groups).forEach(function (t) {
-      groups[t].sort(function (a, b) { return (b.total || -1e9) - (a.total || -1e9); });
-      groups[t].forEach(function (r, i) { r.rank = i + 1; r.rankOf = groups[t].length; });
+      groups[t].sort(function (a, b) { return total(b) - total(a); });
+      const places = S.places(groups[t]);
+      groups[t].forEach(function (r, i) { r.rank = places[i]; r.rankOf = groups[t].length; });
     });
     rows.sort(function (a, b) {
       if (a.task !== b.task) return a.task === 'direction' ? -1 : 1;
-      return (b.total || -1e9) - (a.total || -1e9);
+      return total(b) - total(a);
     });
 
     return { weights: w, refs: refs, rows: rows, groups: groups,
       anchors: S.ANCHOR, config: run.config, describe: run.describe };
+  };
+
+  //  총점 순으로 선 줄의 등수. 화면에 보이는 점수(소수 첫째 자리)가 같으면 같은 등수입니다(1, 2, 2, 4)
+  S.places = function (rows) {
+    const shown = rows.map(function (r) { return r.total === null || !isFinite(r.total) ? '' : String(+r.total.toFixed(1)); });
+    return shown.map(function (v) { return shown.indexOf(v) + 1; });
   };
 
   /*  축별 승자

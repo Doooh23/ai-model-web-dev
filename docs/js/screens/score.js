@@ -1,480 +1,175 @@
 /* ============================================================================
- *  score.js (화면) — 종합 점수표
+ *  score.js — 6단계: 종합 점수표
  *
- *  점수표는 늘 세 곳에서 공격받습니다. "왜 그 지표?" "왜 그 가중치?" "우연 아냐?"
- *  이 화면은 그 셋에 각각 답하는 구역을 하나씩 갖고 있습니다.
- *
- *    ① 공정성 전제를 맨 위에 고정 노출
- *    ② 점수는 전부 기준선 대비 (0점 = 기준선)
- *    ③ 가중치 슬라이더를 열어 둠 — "왜 30%냐"는 "직접 바꿔 보세요"로
- *    ④ 통계 검정 결과를 원시 지표와 함께 노출
- *
- *  그리고 결론은 "1등 모델"이 아니라 **축별 승자**로 냅니다.
+ *  채점은 js/score.js(SCORE) 한 곳에서만 합니다. 여기서는 보여 주기만 합니다.
+ *  1등이라도 기준선보다 못하면 "이겼다"고 쓰지 않습니다.
  * ==========================================================================*/
 (function (root) {
   'use strict';
-  const U = root.U, C = root.C, App = root.App, REG = root.REG,
-    EXP = root.EXP, SCORE = root.SCORE;
+  const U = root.U, App = root.App, FX = root.FX, RUN = root.RUN, SCORE = root.SCORE, FACTS = root.FACTS, CHAR = root.CHAR;
+  const D = function () { return root.DET.score; };
 
-  const S = { weights: null, running: false, err: null };
+  const RANK_ROWS = 8;
+  let weights = Object.assign({}, SCORE.DEFAULT_WEIGHTS);
+  const build = function (run) { return SCORE.build(run, weights); };
+  //  기준선까지 한 줄로 세웁니다. 공부하지 않는 규칙이 몇 위인지가 이 표의 핵심입니다
+  const ranked = function (t) {
+    return (t.groups.direction || []).filter(function (r) { return r.total !== null && isFinite(r.total); })
+      .sort(function (a, b) { return b.total - a.total; });
+  };
+  const tag = function (r) { return r.baseline ? '<small class="base">기준선</small>' : ''; };
+  const pts = function (v) { return (+v.toFixed(1) < 0 ? '−' : '') + Math.abs(v).toFixed(1); };
+  const PODS = 4;            // 시상대에 서는 최대 수(3위가 동점이면 넷)
 
-  function weights() {
-    if (!S.weights) S.weights = Object.assign({}, SCORE.DEFAULT_WEIGHTS);
-    return S.weights;
-  }
+  const LOOK = { skill: ['check', '얼마나<br>잘 맞혔나'], profit: ['won', '실제로<br>돈이 됐나'],
+    stability: ['shield', '여러 번 해도<br>비슷한가'], practical: ['clock', '빠르고<br>설명하기 쉬운가'] };
 
-  function fmtScore(v) {
-    if (v === null || !isFinite(v)) return '<span class="tiny">해당 없음</span>';
-    const cls = v > 0.5 ? 'up' : (v < -0.5 ? 'down' : 'flat');
-    return '<span class="' + cls + '">' + (v > 0 ? '+' : '') + v.toFixed(1) + '</span>';
-  }
-
-  function nameCell(r) {
-    const w = U.el('span');
-    w.appendChild(U.el('span', '', r.name + ' '));
-    const def = REG.get(r.id);
-    if (def && def.exec === 'pre') w.appendChild(App.badge('사전', 'badge-pre'));
-    if (r.baseline) w.appendChild(App.badge('기준선', 'badge-base'));
-    return w;
-  }
-
-  /* ------------------------------------------------------------------------
-   *  ① 공정성 전제
-   * ----------------------------------------------------------------------*/
-  function fairPanel(run) {
-    const p = App.panel('이 점수표를 믿어도 되는 이유', {
-      sub: '숫자보다 먼저 읽어야 하는 부분입니다'
-    });
-    App.summary(p,
-      '모든 모델이 <b>같은 종목·같은 기간·같은 입력값·같은 시드</b>로 돌았는지, ' +
-      '미래 정보가 새지 않았는지를 자동으로 점검한 결과입니다.');
-    const d = run.describe;
-    p.body.appendChild(App.checklist([
-      { ok: true, text: '<b>같은 종목 · 같은 기간 · 같은 피처 · 같은 시드</b> — ' +
-        d.ticker + ' · ' + run.dataset.from + '~' + run.dataset.to +
-        ' · 피처 ' + run.dataset.cols.length + '개 · ' + d.seeds },
-      { ok: true, text: '<b>' + d.split + '</b>' },
-      { ok: run.leak.pass, text: '<b>데이터 누출 자동 점검</b> — ' +
-        (run.leak.pass ? '학습·시험 구간이 겹치지 않고 날짜 순서도 정상입니다.'
-          : '문제가 발견되었습니다: ' + run.leak.issues.join(' ')) },
-      { ok: true, text: '<b>' + d.cost + '</b> — 모든 모델에 똑같이 부과. ' + d.threshold },
-      { ok: true, text: '<b>기준선을 항상 함께 돌립니다</b> — 바이앤홀드 · 동전 던지기 · EWMA. ' +
-        '이들이 각자의 축에서 0점을 받는지 표에서 직접 확인할 수 있습니다.' },
-      { ok: null, text: '<b>생존 편향 있음</b> — 나스닥100 현재 구성종목만 사용. ' +
-        '망해서 지수에서 빠진 회사가 빠져 있어 과거 성적이 부풀려집니다.' }
-    ]));
-    return p;
-  }
-
-  /* ------------------------------------------------------------------------
-   *  ③ 가중치 슬라이더
-   * ----------------------------------------------------------------------*/
-  function weightPanel(onChange) {
-    const p = App.panel('가중치 — 직접 바꿔 보세요', {
-      sub: '"왜 예측력이 30%냐"는 물음의 답은 "직접 바꿔 보세요"입니다'
-    });
-
-    // 접힌 채로도 지금 비중이 몇 대 몇인지는 보여야 합니다.
-    App.setPreview(p, App.chips(SCORE.AXES.map(function (a) {
-      return a.name + ' ' + Math.round(weights()[a.id]) + '%';
-    })));
-
-    p.body.appendChild(App.note(
-      '아래 값을 움직이면 순위가 <b>즉시</b> 다시 계산됩니다. 슬라이더를 극단으로 밀어 봤을 때 ' +
-      '1등이 계속 바뀐다면, 그 순위는 원래 그만큼 불안정한 것입니다. 그 사실 자체가 결과입니다.'));
-
-    const box = U.el('div', 'weights');
+  function how(el) {
+    App.head(el, '기준선과 똑같으면 0점', '예측력과 투자 성과의 0점입니다. 안정성과 실용성은 따로 채점해, 기준선도 총점을 얻을 수 있습니다');
+    const g = App.add(el, '', 'axes4'), w = SCORE.normalizeWeights(weights);
+    const sum = SCORE.AXES.reduce(function (s, a) { return s + w[a.id]; }, 0);
     SCORE.AXES.forEach(function (a) {
-      const row = U.el('div', 'wrow');
-      const lab = U.el('label');
-      lab.innerHTML = App.tipHTML(a.name, a.what + ' · ' + a.how);
-      row.appendChild(lab);
-      const r = U.el('input');
-      r.type = 'range'; r.min = '0'; r.max = '60'; r.step = '5';
-      r.value = weights()[a.id];
-      const out = U.el('output', '', weights()[a.id] + '%');
-      r.addEventListener('input', function () {
-        weights()[a.id] = +r.value;
-        out.textContent = r.value + '%';
-        onChange();
-      });
-      row.appendChild(r);
-      row.appendChild(out);
-      box.appendChild(row);
+      App.add(g, '<i class="ic">' + App.icon(LOOK[a.id][0]) + '</i><b>' + U.escape(a.name) + '</b><p>' + LOOK[a.id][1] + '</p><strong>' +
+        Math.round(w[a.id] / sum * 100) + '%</strong>', 'card axis');
     });
-    p.body.appendChild(box);
-
-    const btn = U.el('button', 'btn sm', '기본값으로 되돌리기 (30/30/25/15)');
-    btn.addEventListener('click', function () {
-      S.weights = Object.assign({}, SCORE.DEFAULT_WEIGHTS);
-      onChange(true);
-    });
-    p.body.appendChild(btn);
-
-    const help = U.el('div', 'small');
-    help.innerHTML = SCORE.AXES.map(function (a) {
-      return '<b>' + a.name + '</b> — ' + a.what + '. 0점 = ' + a.zero + '. ' + a.why;
-    }).join('<br>');
-    p.body.appendChild(help);
-    return p;
   }
 
-  /* ------------------------------------------------------------------------
-   *  ② 과제별 순위표 + 레이더
-   * ----------------------------------------------------------------------*/
-  function groupPanel(table, task) {
-    const rows = table.groups[task];
-    if (!rows || !rows.length) return null;
-    const isDir = task === 'direction';
-    const p = App.panel('종합 순위 — ' + SCORE.TASK_NAME[task], {
-      sub: isDir ? '내일 오를지 맞히는 문제' : '내일 얼마나 출렁일지 맞히는 문제'
+  function firstLine(first) {
+    if (first.length > 3) return '종합 공동 1위가 ' + first.length + '종입니다';
+    const names = first.map(function (r) { return App.short(r.id); }).join(', ');
+    const base = first.every(function (r) { return r.baseline; });
+    return '종합 ' + (first.length > 1 ? '공동 ' : '') + '1위는 ' + names + (base ? ', 기준선입니다' : '');
+  }
+  //  점수가 같으면 등수도 단 높이도 같습니다
+  function podium(el, run) {
+    const all = ranked(build(run)), places = SCORE.places(all), SHOW = 6;
+    if (!all.length) { App.head(el, '점수를 매길 모델이 없습니다'); return; }
+    const medal = all.filter(function (_, i) { return places[i] <= 3; }), top = medal.slice(0, PODS);
+    const first = all.filter(function (_, i) { return places[i] === 1; });
+    const nBase = all.slice(0, SHOW).filter(function (r) { return r.baseline; }).length;
+    App.head(el, firstLine(first), '방향 예측 ' + all.length + '종의 총점. 상위 ' + Math.min(SHOW, all.length) + '종 가운데 ' + nBase + '종이 기준선입니다' +
+      (medal.length > PODS ? '. 동점이 많아 ' + PODS + '종만 세웠습니다' : ''));
+    const box = App.add(el, '', 'podium' + (top.length > 3 ? ' four' : '')), ids = all.map(function (r) { return r.id; });
+    [1, 0, 2, 3].forEach(function (i) {
+      const r = top[i], at = places[i];
+      if (!r) return;
+      const tied = places.filter(function (p) { return p === at; }).length > 1;
+      const b = App.add(box, CHAR.svg(r.id, at === 1 ? 'wow' : 'flat') + '<span class="pod-in"><em>' + (tied ? '공동 ' : '') + at + '위</em><b>' +
+        App.short(r.id) + '</b><strong>' + pts(r.total) + '점</strong>' + tag(r) + '</span>', 'pod p' + at, 'button');
+      b.type = 'button';
+      b.addEventListener('click', function () { App.card(r.id, ids); });
     });
+    if (first[0].total > 0 && !first.every(function (r) { return r.baseline; })) FX.confetti(el);
+  }
 
-    // 페이지에는 상위 세 줄만. 레이더와 전체 표는 팝업에서 봅니다.
-    App.setPreview(p, App.chips(rows.slice(0, 3).map(function (r, i) {
-      return (i + 1) + '위 ' + r.name + (r.baseline ? ' (기준선)' : '') +
-        '  ' + (r.total >= 0 ? '+' : '') + r.total.toFixed(1);
-    })));
-
-    // --- 레이더 ---------------------------------------------------------
-    const pick = rows.filter(function (r) { return !r.baseline; }).slice(0, 4);
-    const base = rows.filter(function (r) { return r.baseline; })[0];
-    if (base) pick.push(base);
-    // ※ isFinite(null) 은 true 입니다. 해당 없는 축(변동성 모델의 '투자 성과')을
-    //   걸러내려면 null 을 따로 확인해야 합니다. 이걸 빼먹으면 레이더에 있지도 않은
-    //   축이 0점으로 그려져 "기준선과 같다"는 거짓말을 하게 됩니다.
-    const has = function (r, id) { return r.axes[id] !== null && isFinite(r.axes[id]); };
-    const axes = SCORE.AXES.filter(function (a) {
-      return pick.some(function (r) { return has(r, a.id); });
+  function tune(el, run) {
+    App.head(el, '무엇을 중요하게 볼까요?');
+    const box = App.add(el, '', 'tune'), left = App.add(box, ''), right = App.add(box, '', 'ranks'), rows = {};
+    ranked(build(run)).forEach(function (r) {
+      const b = App.add(right, '<i></i>' + CHAR.svg(r.id) + '<b>' + App.short(r.id) + tag(r) + '</b><strong></strong>', 'rank', 'button');
+      b.type = 'button';
+      b.addEventListener('click', function () { App.card(r.id); });
+      rows[r.id] = b;
     });
-    if (axes.length >= 3 && pick.length) {
-      const grid = U.el('div', 'grid g-1-2');
-      const cvBox = U.el('div');
-      const cv = U.el('canvas');
-      cv.style.height = '22rem';
-      cvBox.appendChild(cv);
-      const series = pick.map(function (r, i) {
-        return { name: r.name, color: C.seriesColor(i),
-          values: axes.map(function (a) { return has(r, a.id) ? r.axes[a.id] : 0; }) };
+    function paint() {
+      FX.flip(right, function () {
+        const now = ranked(build(run)), places = SCORE.places(now);
+        now.forEach(function (r, i) {
+          const b = rows[r.id];
+          right.appendChild(b);
+          b.querySelector('i').textContent = places[i];
+          b.querySelector('strong').textContent = pts(r.total);
+          b.style.display = i < RANK_ROWS ? '' : 'none';
+        });
       });
-      cvBox.appendChild(C.legend(series.map(function (s) { return { name: s.name, color: s.color }; })));
-      grid.appendChild(cvBox);
-
-      const side = U.el('div');
-      side.appendChild(App.note(
-        '가운데 점선 원이 <b>0점 = 기준선</b>입니다. 그 안쪽으로 들어간 축은 ' +
-        '기준선보다 못하다는 뜻입니다.<br><br>' +
-        '어느 모델도 모든 축에서 크지 않다는 것이 보일 겁니다. ' +
-        '<b>잘 맞히면 느리고, 빠르면 못 맞히고, 잘 맞혀도 비용을 물면 남지 않습니다.</b> ' +
-        '이 그림이 이 사이트가 하려는 말의 전부입니다.'));
-      grid.appendChild(side);
-      p.body.appendChild(grid);
-      setTimeout(function () {
-        C.radar(cv, { axes: axes.map(function (a) { return { label: a.name }; }), series: series,
-          min: -100, max: 100, zero: 0 });
-      }, 0);
     }
-
-    // --- 표 -------------------------------------------------------------
-    const heads = [
-      { label: '#', num: true },
-      { label: '모델', width: '20%' },
-      { label: '총점 ' + App.dir('up'), num: true }
-    ];
     SCORE.AXES.forEach(function (a) {
-      if (!isDir && a.id === 'profit') return;
-      heads.push({ label: a.name, num: true });
-    });
-    if (isDir) {
-      heads.push({ label: 'AUC ' + App.dir('up'), num: true });
-      heads.push({ label: '샤프 ' + App.dir('up'), num: true });
-      heads.push({ label: 'CAGR ' + App.dir('up'), num: true });
-      heads.push({ label: 'MDD ' + App.dir('up'), num: true });
-      heads.push({ label: '회전율 ' + App.dir('down'), num: true });
-    } else {
-      heads.push({ label: 'MSE ' + App.dir('down'), num: true });
-      heads.push({ label: 'QLIKE ' + App.dir('down'), num: true });
-    }
-    heads.push({ label: '폴드 승률 ' + App.dir('up'), num: true });
-
-    const body = rows.map(function (r) {
-      const cells = [
-        r.baseline ? '—' : String(r.rank),
-        nameCell(r),
-        '<b>' + (isFinite(r.total) ? (r.total > 0 ? '+' : '') + r.total.toFixed(1) : '—') + '</b>'
-      ];
-      SCORE.AXES.forEach(function (a) {
-        if (!isDir && a.id === 'profit') return;
-        cells.push(fmtScore(r.axes[a.id]));
+      const k = App.add(left, '<label><span>' + U.escape(a.name) + '</span><output>' + weights[a.id] + '</output></label>', 'knob');
+      const inp = k.appendChild(U.el('input'));
+      inp.type = 'range'; inp.min = 0; inp.max = 100; inp.step = 5; inp.value = weights[a.id];
+      inp.setAttribute('aria-label', a.name + ' 비중');
+      inp.addEventListener('input', function () {
+        weights = Object.assign({}, weights, { [a.id]: +inp.value });
+        k.querySelector('output').textContent = inp.value;
+        if (SCORE.AXES.some(function (x) { return weights[x.id] > 0; })) paint();
       });
-      if (isDir) {
-        cells.push(U.fmt(r.agg.auc.mean, 4));
-        cells.push(U.fmt(r.agg.sharpe.mean, 2));
-        cells.push(U.pct(r.agg.cagr.mean, 1));
-        cells.push(U.pct(r.agg.mdd.mean, 1));
-        cells.push(U.fmt(r.agg.turnover.mean, 2));
-      } else {
-        cells.push(r.agg.mse.mean.toExponential(2));
-        cells.push(U.fmt(r.agg.qlike.mean, 2));
-      }
-      cells.push(r.stats.foldWin.won + '/' + r.stats.foldWin.total);
-      if (r.baseline) cells.__cls = 'muted';
-      return cells;
     });
+    paint();
+    App.row(el, [
+      App.btn('기본 비중으로', { kind: 'soft', icon: 'replay', onClick: function () { weights = Object.assign({}, SCORE.DEFAULT_WEIGHTS); App.refresh(); } }),
+      App.more('전체 점수표', function () { return D().group(build(run), 'direction'); })
+    ]);
+  }
 
-    p.body.appendChild(App.table(heads, body, { scroll: true }));
-    p.body.appendChild(App.note(
-      '<b>점수만 보지 말고 오른쪽 원시 지표를 함께 보세요.</b> 점수는 원시 지표를 ' +
-      '정해진 공식으로 바꾼 것일 뿐입니다. 공식이 마음에 들지 않으면 원시 지표를 보고 ' +
-      '직접 판단하면 됩니다. 그러라고 나란히 놓았습니다.'));
-    return p;
+  function luck(el, run) {
+    const t = build(run), ai = ranked(t).filter(function (r) { return !r.baseline; });
+    const n = ai.filter(FACTS.aucReal).length;
+    App.head(el, n ? '우연이 아니라고 말할 수 있는 모델은 ' + n + '종' : '모두 우연일 수 있습니다', '동전도 가끔은 잘 맞힙니다. 그래서 점수가 우연인지 통계로 검사했습니다');
+    const g = App.add(el, '', 'lucks'), ids = ai.map(function (x) { return x.id; });
+    ai.forEach(function (r) {
+      const ok = FACTS.aucReal(r), b = App.add(g, CHAR.svg(r.id, ok ? 'happy' : 'flat') + '<b>' + App.short(r.id) + '</b><i class="mark ' + (ok ? 'ok' : 'no') + '">' +
+        App.icon(ok ? 'check' : 'cross') + '</i>', 'card luck', 'button');
+      b.type = 'button';
+      b.setAttribute('aria-label', App.short(r.id) + (ok ? ' 통과' : ' 통과 못 함'));
+      b.addEventListener('click', function () { App.card(r.id, ids); });
+    });
+    App.row(el, [App.more('세 가지 검정 결과', function () { return D().stats(t); })]);
   }
 
   /* ------------------------------------------------------------------------
-   *  ④ 통계 검정
+   *  종목 확장 — 포스터의 종목 비교 표. 다섯 종목을 한꺼번에 다시 돌리면 몇 분이
+   *  걸려 포스터 값을 옮겨 적었습니다. 지금 계산한 값이 아니라고 화면에 밝힙니다.
    * ----------------------------------------------------------------------*/
-  function statsPanel(table) {
-    const p = App.panel('우연이 아니라는 증거가 있는가', {
-      sub: '점수가 높아도 이 구역이 전부 ✗ 라면 자랑할 수 없습니다'
+  const FIVE = [
+    { id: 'AAPL', up: 53.0, auc: .4949, best: '0.5072 (k-최근접 이웃)', sharpe: .71, vol: '+8.6% (GJR-GARCH)' },
+    { id: 'MSFT', up: 53.6, auc: .5062, best: '0.5313 (그래디언트부스팅)', sharpe: .69, vol: '−0.0% (HAR-RV)' },
+    { id: 'NVDA', up: 51.8, auc: .4939, best: '0.5074 (나이브베이즈)', sharpe: 1.24, vol: '+1.4% (GJR-GARCH)' },
+    { id: 'GOOGL', up: 53.4, auc: .5011, best: '0.5202 (나이브베이즈)', sharpe: .94, vol: '−0.2% (GJR-GARCH)' },
+    { id: 'TSLA', up: 51.6, auc: .5128, best: '0.5254 (나이브베이즈)', sharpe: .34, vol: '+1.2% (GJR-GARCH)' }
+  ];
+  function five(el) {
+    App.head(el, '종목을 바꿔도 바이앤홀드를 못 넘었습니다', '모델 10종씩 시험한 연구 포스터의 결과입니다. 변동성은 세 종목에서만 기준선보다 나아졌습니다');
+    const g = App.add(el, '', 'five');
+    FIVE.forEach(function (s) {
+      const ok = s.vol[0] === '+';
+      App.add(g, '<b>' + s.id + '</b><p>모델 평균 AUC</p><strong>' + s.auc.toFixed(3) + '</strong><p>바이앤홀드 초과</p><strong>0 / 10</strong><p>변동성 최대 개선</p><strong class="' +
+        (ok ? 'rise' : '') + '">' + (ok ? s.vol.split(' ')[0] : '없음') + '</strong>', 'card');
     });
-    App.summary(p,
-      '"점수가 높다"와 "우연이 아니다"는 다릅니다. AUC는 <b>Hanley–McNeil</b>, ' +
-      '수익은 <b>이동블록 부트스트랩</b>, 변동성 오차는 <b>Diebold–Mariano</b>로 ' +
-      '하나씩 확인해 ✓ / ✗ 로 표시했습니다.');
-
-    p.body.appendChild(App.note(
-      '좋은 성적이 나왔을 때 물어야 할 마지막 질문은 "운이 좋았던 것 아닌가"입니다. ' +
-      '아래는 그것을 확인하는 세 가지 장치입니다. 수식은 몰라도 되고 <b>✓ / ✗ 만 보면 됩니다.</b>'));
-
-    const dir = table.groups.direction || [];
-    if (dir.length) {
-      const rows = dir.map(function (r) {
-        const a = r.stats.auc || {};
-        const e = r.stats.excess;
-        const ok1 = a.significant;
-        const ok2 = e && !e.crossesZero && e.annual > 0;
-        const isBH = r.id === 'buyhold';
-        return [
-          nameCell(r),
-          isFinite(a.p) ? a.p.toFixed(3) : '—',
-          '<span class="' + (ok1 ? 'up' : 'down') + '">' + (ok1 ? '✓ 넘음' : '✗ 못 넘음') + '</span>',
-          e ? U.signPct(e.annual, 1) : '—',
-          e ? '[' + U.signPct(e.lo, 1) + ', ' + U.signPct(e.hi, 1) + ']' : '—',
-          isBH ? '<span class="tiny">기준선 자신</span>'
-            : '<span class="' + (ok2 ? 'up' : 'down') + '">' +
-              (e ? (e.crossesZero ? '✗ 유의차 없음' : (e.annual > 0 ? '✓ 유의하게 나음' : '✗ 유의하게 못함')) : '—') + '</span>',
-          r.stats.hparams === null ? '<span class="tiny">미기록</span>' : String(r.stats.hparams)
-        ];
-      });
-      const h = U.el('div', 'small');
-      h.style.cssText = 'font-weight:650;margin-bottom:4px';
-      h.textContent = '방향 예측';
-      p.body.appendChild(h);
-      p.body.appendChild(App.table([
-        { label: '모델', width: '20%' },
-        { label: 'p값(AUC) ' + App.dir('down'), num: true },
-        { label: '우연을 넘었는가', num: true },
-        { label: '초과수익(연율)', num: true },
-        { label: '95% 신뢰구간', num: true },
-        { label: '바이앤홀드보다 나은가', num: true },
-        { label: '하이퍼파라미터<br>시도 수', num: true }
-      ], rows, { scroll: true }));
-    }
-
-    const vol = table.groups.volatility || [];
-    if (vol.length) {
-      const rows = vol.map(function (r) {
-        const dm = r.stats.dmVsBaseline;
-        const better = dm && dm.significant && dm.winner === 'A';
-        return [
-          nameCell(r),
-          dm ? U.fmt(dm.stat, 2) : '—',
-          dm ? dm.p.toFixed(3) : '—',
-          dm ? '<span class="' + (better ? 'up' : 'down') + '">' +
-            (dm.significant ? (better ? '✓ 유의하게 나음' : '✗ 유의하게 못함') : '✗ 차이 없음') + '</span>'
-            : '<span class="tiny">기준선</span>',
-          r.stats.hparams === null ? '<span class="tiny">미기록</span>' : String(r.stats.hparams)
-        ];
-      });
-      const h = U.el('div', 'small');
-      h.style.cssText = 'font-weight:650;margin:12px 0 4px';
-      h.textContent = '변동성 예측 — EWMA와 직접 비교 (Diebold-Mariano)';
-      p.body.appendChild(h);
-      p.body.appendChild(App.table([
-        { label: '모델', width: '24%' },
-        { label: 'DM 통계량', num: true },
-        { label: 'p값', num: true },
-        { label: 'EWMA보다 나은가', num: true },
-        { label: '하이퍼파라미터<br>시도 수', num: true }
-      ], rows));
-    }
-
-    p.body.appendChild(App.formula(
-      '<b>p값(AUC)</b> — 실력이 전혀 없는데 우연히 이만큼의 AUC가 나올 확률입니다. ' +
-      'Hanley–McNeil 표준오차로 계산합니다. 0.05보다 작아야 "우연이라 보기 어렵다"고 말합니다.<br><br>' +
-      '<b>신뢰구간</b> — 같은 실험을 여러 번 다시 했다면 결과가 어디쯤에 놓였을지의 범위입니다. ' +
-      '수익률은 하루하루가 서로 얽혀 있어서 20일씩 덩어리째 다시 뽑는 방식(이동 블록 부트스트랩, ' +
-      '2000회)을 씁니다. 구간이 0을 걸치면 "0일 수도 있다" → 유의차 없음.<br><br>' +
-      '<b>Diebold-Mariano</b> — 두 모델이 하루하루 틀린 정도를 나란히 빼서, 그 차이의 평균이 ' +
-      '0과 다르다고 볼 수 있는지 봅니다. 이웃 날짜끼리의 상관까지 반영합니다(Newey-West).<br><br>' +
-      '<b>하이퍼파라미터 시도 수</b> — 설정을 여러 번 바꿔 가며 시도하면 그중 우연히 잘 나온 것 ' +
-      '하나를 고를 확률이 올라갑니다(다중검정). 이 사이트의 브라우저 모델은 설정을 전혀 ' +
-      '건드리지 않아 전부 1입니다. 숨기지 않고 밝히는 편이 신뢰도를 올립니다.',
-      '이 검정들이 무엇을 하는가 — 수식은 몰라도 됩니다'));
-    return p;
+    App.row(el, [App.more('종목별 자세한 표', function () { return D().five(FIVE); })]);
   }
 
-  /* ------------------------------------------------------------------------
-   *  결론 — 축별 승자
-   * ----------------------------------------------------------------------*/
-  function verdictPanel(table) {
-    const wn = SCORE.winners(table);
-    const p = App.panel('결론', { sub: '"1등 모델"은 뽑지 않습니다', detail: false });
-
-    const v = U.el('div', 'intro');
-    v.style.margin = '0';
-    v.appendChild(U.el('div', 'intro-k', '축별 승자'));
-    const t = U.el('div', 'intro-v');
-    t.textContent = SCORE.verdict(table);
-    v.appendChild(t);
-    p.body.appendChild(v);
-
-    Object.keys(wn).forEach(function (task) {
-      const g = wn[task];
-      const rows = g.axes.map(function (a) {
-        return [a.axisName, a.winner.name,
-          '<b>' + (a.winner.score > 0 ? '+' : '') + a.winner.score.toFixed(1) + '</b>',
-          a.winner.score > 0 ? '<span class="up">기준선보다 나음</span>'
-            : '<span class="down">기준선보다 못함 — 승자라 부르기 어려움</span>'];
-      });
-      const h = U.el('div', 'small');
-      h.style.cssText = 'font-weight:650;margin:10px 0 4px';
-      h.textContent = g.taskName + (g.overall ? ' · 총점 1위 ' + g.overall.name : '');
-      p.body.appendChild(h);
-      p.body.appendChild(App.table([
-        { label: '축', width: '18%' }, { label: '승자' }, { label: '점수', num: true }, { label: '해석' }
-      ], rows));
-    });
-
-    p.body.appendChild(App.note(
-      '<b>왜 1등을 뽑지 않는가.</b> "이 모델이 제일 좋다"는 한 줄은 거의 항상 틀립니다. ' +
-      '방향을 잘 맞히는 모델과 출렁임을 잘 맞히는 모델이 다르고, 잘 맞히는 모델과 ' +
-      '돈을 버는 모델도 다릅니다. 축을 나눠 말해야 틀리지 않습니다.', 'ok'));
-
-    p.body.appendChild(App.note(
-      '<b>그리고 이 결과는 종목 하나(' + table.config.ticker + ')의 결과입니다.</b> ' +
-      '다른 종목에서 순위가 그대로 유지되는지 확인하지 않으면 아직 아무것도 증명하지 않은 것입니다. ' +
-      '학습 실험실에서 종목을 바꿔 다시 돌려 보세요.', 'warn'));
-    return p;
-  }
-
-  /* ------------------------------------------------------------------------
-   *  실행 안내 (아직 실험을 안 돌렸을 때)
-   * ----------------------------------------------------------------------*/
-  function emptyPanel(host) {
-    const p = App.panel('먼저 실험을 돌려야 합니다', { detail: false });
-    p.body.appendChild(App.note(
-      '점수는 실험 결과에서 계산됩니다. <b>학습 실험실</b>에서 모델을 골라 돌리고 오시거나, ' +
-      '아래 버튼으로 기본 설정(AAPL · 대표 모델 9개 · 5겹 · 시드 5개)으로 지금 돌릴 수 있습니다. ' +
-      '한 번에 30초쯤 걸립니다.'));
-
-    const row = U.el('div');
-    row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center';
-    const b1 = U.el('button', 'btn primary', S.running ? '학습 중…' : '기본 설정으로 지금 돌리기');
-    b1.disabled = S.running;
-    b1.addEventListener('click', function () { runDefault(host); });
-    row.appendChild(b1);
-    const b2 = U.el('button', 'btn', '학습 실험실로 →');
-    b2.addEventListener('click', function () { App.go('lab'); });
-    row.appendChild(b2);
-    p.body.appendChild(row);
-
-    if (S.running) {
-      const bar = U.el('div', 'progress');
-      const inner = U.el('i');
-      bar.appendChild(inner);
-      const lab = U.el('div', 'progress-label', '준비 중…');
-      p.body.appendChild(bar);
-      p.body.appendChild(lab);
-      S.prog = function (s) {
-        inner.style.width = (s.total ? s.done / s.total * 100 : 0).toFixed(1) + '%';
-        lab.textContent = s.done + ' / ' + s.total + ' · ' + s.label;
-      };
-    }
-    if (S.err) p.body.appendChild(App.note(U.escape(S.err), 'bad'));
-    return p;
-  }
-
-  async function runDefault(host) {
-    S.running = true; S.err = null;
-    draw(host);
-    await U.yield_();
-    try {
-      await EXP.run(['logistic', 'ridge', 'knn', 'forest', 'boosting', 'mlp',
-        'garch', 'gjr', 'har'], {}, function (s) { if (S.prog) S.prog(s); });
-    } catch (e) { S.err = e.message; console.error(e); }
-    S.running = false;
-    draw(host);
-  }
-
-  /* ------------------------------------------------------------------------
-   *  그리기
-   * ----------------------------------------------------------------------*/
-  let hostRef = null;
-  function draw(host) {
-    hostRef = host;
-    host.innerHTML = '';
-    host.appendChild(App.intro(
-      '기준선을 <b>0점</b>으로 놓고 네 가지 축으로 채점합니다. <b>가중치를 바꾸면</b> 순위가 흔들립니다.',
-      '점수표는 "왜 그 지표?", "왜 그 가중치?", "우연 아냐?" 세 가지로 공격받습니다. ' +
-      '이 화면은 그 셋에 답하는 구역을 하나씩 갖고 있습니다.'
-    ));
-
-    if (!App.needFullData(host)) return;
-
-    const run = EXP.last;
-    if (!run) { host.appendChild(emptyPanel(host)); return; }
-
-    host.appendChild(fairPanel(run));
-
-    const resultsBox = U.el('div', 'stack');
-    const render = function () {
-      resultsBox.innerHTML = '';
-      const table = SCORE.build(run, weights());
-      // 한눈에 — 1위, 기준선(0점)을 넘은 수, 통계 검정 통과 수
-      const dirRows = (table.groups.direction || []).filter(function (r) { return !r.baseline; })
-        .slice().sort(function (a, b) { return b.total - a.total; });
-      if (dirRows.length) {
-        const plus = dirRows.filter(function (r) { return r.total > 0; }).length;
-        const sig = dirRows.filter(function (r) { return r.stats && r.stats.auc && r.stats.auc.significant; }).length;
-        resultsBox.appendChild(App.bigstats([
-          { k: '방향 예측 종합 1위', v: dirRows[0].total, dec: 1, unit: '점', icon: 'score', color: '#a16207',
-            d: U.escape(dirRows[0].name) + ' · 2위와 ' + (dirRows[1] ? (dirRows[0].total - dirRows[1].total).toFixed(1) : '—') + '점 차' },
-          { k: '총점이 0점(기준)을 넘은 모델', v: plus, unit: '/ ' + dirRows.length, icon: 'flag',
-            color: plus ? '#047857' : '#c62828', d: '나머지는 기준 수준에도 못 미침' },
-          { k: '우연이 아니라고 인정', v: sig, unit: '개', icon: 'shield', color: sig ? '#047857' : '#c62828',
-            d: 'AUC p값 0.05 미만' }
-        ]));
-      }
-      ['direction', 'volatility'].forEach(function (task) {
-        const g = groupPanel(table, task);
-        if (g) resultsBox.appendChild(g);
-      });
-      resultsBox.appendChild(statsPanel(table));
-      resultsBox.appendChild(verdictPanel(table));
+  //  포스터 「결론」 ①②③. 숫자는 방금 돌린 결과에서 셉니다
+  function finals(el, run) {
+    const f = FACTS.of(run), d = f.dir, v = f.vol;
+    const share = function (a, n) { return n ? a / n : 0; };
+    App.head(el, share(v.better, v.n) > share(d.over, d.n) ? '모델보다 문제가 결과를 가를 수 있습니다' : '무엇을 맞히든 기준선은 높았습니다',
+      'AI 예측을 무조건 믿지 말고, 기준 모델과 거래비용을 함께 봐야 합니다');
+    const g = App.add(el, '', 'finals');
+    const card = function (q, id, good, big, b, note) {
+      App.add(g, '<p>' + q + '</p>' + CHAR.svg(id, good ? 'happy' : 'flat') + '<strong>' + big + '</strong><b>' + b + '</b><small>' + note + '</small>', 'card final');
     };
-
-    host.appendChild(weightPanel(function (reset) {
-      if (reset) { draw(host); return; }
-      render();
-    }));
-    host.appendChild(resultsBox);
-    render();
-    App.animate(host);
+    card('방향 예측', 'coin', d.sure, d.sure + ' / ' + d.n, '통계적으로 유의한 모델', 'AUC 0.5(동전)와 비교');
+    card('모의투자', 'buyhold', d.beat, d.beat + ' / ' + d.n, '바이앤홀드를 넘은 모델', run.config.costBps ? '거래비용 편도 ' + RUN.fee(run.config.costBps) + ' 적용' : '거래비용 없이 계산');
+    card('변동성 예측', v.best ? v.best.id : 'ewma', v.better, v.better ? '+' + (v.best.gain * 100).toFixed(1) + '%' : '없음',
+      v.better ? '기준선보다 오차 개선' : '기준선보다 나은 모델', (v.better ? App.short(v.best.id) + ', ' : '') + (v.sure ? '통계로 확인된 모델 ' + v.sure + '종' : '통계로 확인되지는 않음'));
+    App.row(el, [App.more('축별 1위 자세히', function () { return D().verdict(build(run)); }),
+      App.btn('네 모델 정밀 비교', { kind: 'line', icon: 'chart', href: 'verdict.html' })]);
   }
 
-  App.register('score', {
-    render: function (host) { draw(host); },
-    onFullData: function () { if (hostRef) draw(hostRef); }
-  });
+  //  포스터 「제언」 세 가지
+  function next(el) {
+    App.head(el, '다음에는 이렇게 해 보려 합니다', '종목 선정과 모델 설정에 한계가 있어, 이 결과를 일반화할 때는 조심해야 합니다');
+    const g = App.add(el, '', 'finals asks3');
+    [['입력 정보 늘리기', 'forest', '재무정보, 뉴스, 투자 심리를 더하면 예측이 나아지는지 확인합니다'],
+      ['맞힐 대상 넓히기', 'garch', '주간·월간 예측이나 큰 폭의 주가 변동을 맞혀 봅니다'],
+      ['새 모델 더하기', 'transformer', '이 웹앱에 새 모델과 입력값을 넣어 같은 조건에서 비교합니다']].forEach(function (x) {
+      App.add(g, CHAR.svg(x[1]) + '<b>' + x[0] + '</b><small>' + x[2] + '</small>', 'card final');
+    });
+    App.row(el, [App.more('연구의 한계', function () { return D().limits(); })]);
+  }
+
+  App.register('score', { scenes: [
+    { t: '채점 방법', draw: how }, RUN.scene('종합 순위', podium), RUN.scene('비중 바꿔 보기', tune),
+    RUN.scene('우연일까?', luck), { t: '종목 바꿔 보기', draw: five }, RUN.scene('결론', finals), { t: '제언', draw: next }
+  ] });
 })(window.QL = window.QL || {});

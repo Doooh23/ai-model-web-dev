@@ -160,7 +160,7 @@
     const items = [
       ['동일 종목 · 동일 기간 · 동일 피처',
         esc(run.config.ticker) + ' · ' + esc(run.dataset.from) + ' ~ ' + esc(run.dataset.to) +
-        ' · 피처 ' + run.dataset.cols + '개(' + esc(run.dataset.featVer) + ')'],
+        ' · 피처 ' + run.dataset.cols.length + '개(' + esc(run.dataset.featVer) + ')'],
       ['시간순 워크포워드만 사용', esc(dsc.split) + ' · 무작위 분할 기능은 코드에 없습니다'],
       ['피처는 t시점까지, 정답은 t+1', '자동 누출 점검 ' + (run.leak.pass ? '통과 · 지적 0건' : '실패 ' + run.leak.issues.length + '건')],
       ['표준화는 학습 구간 통계로만', '시험 구간에는 그 자를 그대로 적용합니다'],
