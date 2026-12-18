@@ -19,6 +19,7 @@
   };
   const tag = function (r) { return r.baseline ? '<small class="base">기준선</small>' : ''; };
   const pts = function (v) { return (+v.toFixed(1) < 0 ? '−' : '') + Math.abs(v).toFixed(1); };
+  const POD_AT = { 1: 760, 2: 420, 3: 120 };   // 3위 → 2위 → 1위 순서로 나옵니다(ms)
   const PODS = 4;            // 시상대에 서는 최대 수(3위가 동점이면 넷)
 
   const LOOK = { skill: ['check', '얼마나<br>잘 맞혔나'], profit: ['won', '실제로<br>돈이 됐나'],
@@ -32,6 +33,38 @@
       App.add(g, '<i class="ic">' + App.icon(LOOK[a.id][0]) + '</i><b>' + U.escape(a.name) + '</b><p>' + LOOK[a.id][1] + '</p><strong>' +
         Math.round(w[a.id] / sum * 100) + '%</strong>', 'card axis');
     });
+    App.row(el, [App.more('계산식 보기', function () { return D().calc({ weights: weights }); })]);
+  }
+
+  //  총점이 나오는 과정. 기준선을 뺀 1위 모델의 실제 값을 식에 넣어 보여 줍니다
+  //  소수 둘째 자리까지 적어야 네 줄을 더한 값이 총점과 맞아떨어집니다
+  const two = function (v) { return (+v.toFixed(2) < 0 ? '−' : '') + Math.abs(v).toFixed(2); };
+  const sign = function (v) { return (+v.toFixed(2) > 0 ? '+' : '') + two(v); };
+  const SUM_AT = 120, SUM_GAP = 170;          // 네 줄이 하나씩 더해지고 마지막에 총점(ms)
+  function sumUp(el, run) {
+    const t = build(run), r = ranked(t).filter(function (x) { return !x.baseline; })[0];
+    if (!r) { App.head(el, '점수를 매길 모델이 없습니다'); return; }
+    //  값이 없는 축은 총점에서도 빠지므로 여기서도 빼고 비중을 다시 나눕니다
+    const axes = SCORE.AXES.filter(function (a) { return r.axes[a.id] !== null && isFinite(r.axes[a.id]); });
+    const w = t.weights, sum = axes.reduce(function (s, a) { return s + w[a.id]; }, 0), f = r.stats.foldWin;
+    const FROM = {
+      skill: '(AUC ' + U.fmt(r.agg.auc.mean, 4) + ' − 0.5) ÷ ' + SCORE.ANCHOR.skillDirection + ' × 100',
+      profit: '(샤프 ' + U.fmt(r.agg.sharpe.mean, 3) + ' − 바이앤홀드 ' + U.fmt(t.refs.sharpeBH, 3) + ') × ' + 100 / SCORE.ANCHOR.profitSharpe,
+      stability: '시험 ' + f.total + '번 중 ' + f.won + '번 승리 + 점수가 흔들린 정도',
+      practical: '학습 속도 + 설명 가능성 ' + r.interpret
+    };
+    App.head(el, '네 점수에 비중을 곱해 더합니다', 'AI 모델 중 1위인 ' + App.short(r.id) + '의 총점으로 계산해 봅니다');
+    const box = App.add(el, '', 'sum');
+    axes.forEach(function (a, i) {
+      const v = r.axes[a.id], k = w[a.id] / sum, at = SUM_AT + i * SUM_GAP;
+      const row = App.add(box, '<b>' + U.escape(a.name) + '</b><span>' + FROM[a.id] + '</span><em>' + two(v) + '점 × ' + Math.round(k * 100) + '%</em><strong></strong>', 'sum-row');
+      row.dataset.at = at;
+      FX.tally(row.lastChild, v * k, sign, at);
+    });
+    const all = App.add(box, CHAR.svg(r.id, 'happy') + '<b>' + App.short(r.id) + ' 총점</b><strong></strong>', 'sum-row all'), end = SUM_AT + axes.length * SUM_GAP;
+    all.dataset.at = end;
+    FX.tally(all.lastChild, r.total, function (x) { return pts(x) + '점'; }, end);
+    App.row(el, [App.more('계산식 자세히', function () { return D().calc(t, r); })]);
   }
 
   function firstLine(first) {
@@ -47,19 +80,26 @@
     const medal = all.filter(function (_, i) { return places[i] <= 3; }), top = medal.slice(0, PODS);
     const first = all.filter(function (_, i) { return places[i] === 1; });
     const nBase = all.slice(0, SHOW).filter(function (r) { return r.baseline; }).length;
-    App.head(el, firstLine(first), '방향 예측 ' + all.length + '종의 총점. 상위 ' + Math.min(SHOW, all.length) + '종 가운데 ' + nBase + '종이 기준선입니다' +
-      (medal.length > PODS ? '. 동점이 많아 ' + PODS + '종만 세웠습니다' : ''));
+    const title = App.head(el, FX.live ? '종합 1위는?' : firstLine(first), '방향 예측 ' + all.length + '종의 총점. 상위 ' + Math.min(SHOW, all.length) + '종 가운데 ' + nBase + '종이 기준선입니다' +
+      (medal.length > PODS ? '. 동점이 많아 ' + PODS + '종만 세웠습니다' : '')).querySelector('h1');
     const box = App.add(el, '', 'podium' + (top.length > 3 ? ' four' : '')), ids = all.map(function (r) { return r.id; });
     [1, 0, 2, 3].forEach(function (i) {
       const r = top[i], at = places[i];
       if (!r) return;
       const tied = places.filter(function (p) { return p === at; }).length > 1;
       const b = App.add(box, CHAR.svg(r.id, at === 1 ? 'wow' : 'flat') + '<span class="pod-in"><em>' + (tied ? '공동 ' : '') + at + '위</em><b>' +
-        App.short(r.id) + '</b><strong>' + pts(r.total) + '점</strong>' + tag(r) + '</span>', 'pod p' + at, 'button');
+        App.short(r.id) + '</b><strong></strong>' + tag(r) + '</span>', 'pod p' + at, 'button');
       b.type = 'button';
+      b.dataset.at = POD_AT[at];
+      FX.tally(b.querySelector('strong'), r.total, function (v) { return pts(v) + '점'; }, POD_AT[at]);
       b.addEventListener('click', function () { App.card(r.id, ids); });
     });
-    if (first[0].total > 0 && !first.every(function (r) { return r.baseline; })) FX.confetti(el);
+    const cheer = first[0].total > 0 && !first.every(function (r) { return r.baseline; });
+    const reveal = setTimeout(function () {                       // 1위가 설 때 이름을 밝힙니다
+      title.innerHTML = firstLine(first);
+      if (cheer) FX.confetti(el);
+    }, FX.live ? POD_AT[1] + 250 : 0);
+    return function () { clearTimeout(reveal); };
   }
 
   function tune(el, run) {
@@ -87,10 +127,12 @@
       const k = App.add(left, '<label><span>' + U.escape(a.name) + '</span><output>' + weights[a.id] + '</output></label>', 'knob');
       const inp = k.appendChild(U.el('input'));
       inp.type = 'range'; inp.min = 0; inp.max = 100; inp.step = 5; inp.value = weights[a.id];
+      inp.style.setProperty('--p', inp.value + '%');
       inp.setAttribute('aria-label', a.name + ' 비중');
       inp.addEventListener('input', function () {
         weights = Object.assign({}, weights, { [a.id]: +inp.value });
         k.querySelector('output').textContent = inp.value;
+        inp.style.setProperty('--p', inp.value + '%');
         if (SCORE.AXES.some(function (x) { return weights[x.id] > 0; })) paint();
       });
     });
@@ -169,7 +211,7 @@
   }
 
   App.register('score', { scenes: [
-    { t: '채점 방법', draw: how }, RUN.scene('종합 순위', podium), RUN.scene('비중 바꿔 보기', tune),
+    { t: '채점 방법', draw: how }, RUN.scene('총점 계산', sumUp), RUN.scene('종합 순위', podium), RUN.scene('비중 바꿔 보기', tune),
     RUN.scene('우연일까?', luck), { t: '종목 바꿔 보기', draw: five }, RUN.scene('결론', finals), { t: '제언', draw: next }
   ] });
 })(window.QL = window.QL || {});

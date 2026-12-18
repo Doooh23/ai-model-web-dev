@@ -115,6 +115,8 @@
 .hints b { font: 400 3.2rem/1.2 var(--disp); }
 .hints strong { font: 400 4rem/1 var(--disp); }
 .hint-sheet { top: 50%; bottom: auto; left: 12rem; right: 12rem; max-height: 94%; transform: translateY(-50%); }
+.hint-sheet { animation-name: hint-in; }
+@keyframes hint-in { from { opacity: 0; transform: translateY(-50%) scale(.95); } }
 .hint-sheet.out { transform: translateY(calc(-50% + 1.5rem)); }
 .hint + .hint { border-top: .15rem solid #e4e6eb; margin-top: 1.8rem; padding-top: 1.8rem; }
 .hint b { font: 400 3.2rem/1.2 var(--disp); }
@@ -217,6 +219,15 @@
 .axis b { font: 400 3.4rem/1.2 var(--disp); display: block; margin-top: 1rem; }
 .axis p { font-size: 2rem; font-weight: 600; line-height: 1.4; min-height: 6rem; }
 .axis strong { font: 400 5rem/1.1 var(--disp); }
+.sum { width: 100%; display: grid; grid-gap: .7rem; }
+.sum-row { display: grid; grid-template-columns: 19rem 1fr auto 15rem; grid-gap: 2rem; align-items: center; background: #fff; border-radius: 1.6rem; padding: .5rem 2.6rem; min-height: 5.8rem; box-shadow: var(--edge); }
+.sum-row b { font: 400 3.2rem/1.2 var(--disp); }
+.sum-row span { font-size: 2.2rem; font-weight: 600; line-height: 1.35; }
+.sum-row em { font-style: normal; font-size: 2.2rem; font-weight: 800; white-space: nowrap; }
+.sum-row strong { font: 400 4rem/1.1 var(--disp); text-align: right; white-space: nowrap; }
+.sum-row.all { grid-template-columns: 5.4rem 1fr auto; background: var(--ink); color: #fff; }
+.sum-row.all .ch { width: 4.4rem; display: block; }
+.sum-row.all strong { font-size: 5.2rem; }
 .podium { display: flex; align-items: flex-end; justify-content: center; width: 100%; flex: 1; margin-bottom: -1.4rem; }
 .pod { width: 27rem; margin: 0 1rem; text-align: center; }
 .pod .ch { width: 14rem; display: block; margin: 0 auto -.6rem; }
@@ -327,6 +338,11 @@
   .tickers { grid-template-columns: repeat(8, 1fr); }
   .stocks { grid-template-columns: repeat(2, 1fr); grid-gap: .8rem; }
   .stock { height: 9.6rem; }
+  .sum-row { grid-template-columns: 1fr auto; grid-gap: .4rem 1.4rem; padding: 1.2rem 1.8rem; }
+  .sum-row span { grid-column: 1 / 3; grid-row: 2; }
+  .sum-row em { grid-row: 3; }
+  .sum-row strong { grid-row: 1; grid-column: 2; }
+  .sum-row.all strong { grid-column: 3; }
   .setup-row { grid-template-columns: 1fr; padding: 1.4rem; }
   .setup-row > b { margin-bottom: 1rem; }
   .picker { grid-template-columns: repeat(5, 1fr); }

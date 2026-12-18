@@ -269,6 +269,36 @@
     return p;
   }
 
+  //  총점 계산식. r 을 주면 그 모델의 안정성·실용성을 조각까지 풀어 보여 줍니다
+  function calc(table, r) {
+    const w = SCORE.normalizeWeights(table ? table.weights : null), A = SCORE.ANCHOR, M = SCORE.STABILITY_MIX;
+    const sum = SCORE.AXES.reduce(function (s, a) { return s + w[a.id]; }, 0);
+    const pc = function (id) { return Math.round(w[id] / sum * 100) + '%'; };
+    const p = App.panel('총점 계산식', { sub: '네 점수에 비중을 곱해 더합니다. 방향 예측 모델 기준입니다' });
+    p.body.appendChild(App.note('<b>총점 = ' + SCORE.AXES.map(function (a) { return a.name + ' × ' + pc(a.id); }).join(' + ') + '</b>'));
+    p.body.appendChild(App.table([{ label: '점수' }, { label: '계산식' }, { label: '0점' }, { label: '100점' }], [
+      ['<b>예측력</b>', '(AUC − 0.5) ÷ ' + A.skillDirection + ' × 100', 'AUC 0.5 (동전 던지기)', 'AUC ' + (0.5 + A.skillDirection)],
+      ['<b>투자 성과</b>', '(모델 샤프 − 바이앤홀드 샤프) × ' + 100 / A.profitSharpe, '바이앤홀드와 같음', '바이앤홀드보다 ' + A.profitSharpe.toFixed(1) + ' 높음'],
+      ['<b>안정성</b>', '승률 × ' + M.win * 100 + '% + 구간 편차 × ' + M.fold * 100 + '% + 반복 편차 × ' + M.seed * 100 + '%',
+        '시험의 절반만 이기고 보통만큼 흔들림', '모두 이기고 흔들림 없음'],
+      ['<b>실용성</b>', '속도 (−50~+50) + 설명 가능성 (상 +40, 중 0, 하 −40)', '학습 ' + A.timeMid / 1000 + '초, 설명 가능성 중', '최고점은 90점']
+    ]));
+    const s = r && SCORE.stabilityParts(r, table.refs);
+    if (s) {
+      const f = r.stats.foldWin, t = SCORE.timeScore(r.ms);
+      p.body.appendChild(App.table([{ label: r.name + '의 값' }, { label: '뜻' }, { label: '점수', num: true }], [
+        ['안정성 · 승률', '시험 ' + f.total + '번 중 ' + f.won + '번 AUC 0.5를 넘음', fmtScore(s.win)],
+        ['안정성 · 구간 편차', '시험 기간이 바뀌어도 점수가 비슷한 정도', fmtScore(s.fold)],
+        ['안정성 · 반복 편차', r.stochastic ? '난수를 바꿔 다시 돌려도 점수가 비슷한 정도' : '이 사이트에서 다시 돌려도 결과가 같아 만점', fmtScore(s.seed)],
+        ['실용성 · 속도', '10배 빨라질 때마다 +' + A.timeDecade + '점', fmtScore(t)],
+        ['실용성 · 설명 가능성', '왜 그렇게 예측했는지 알 수 있는 정도: ' + U.escape(r.interpret), fmtScore(r.axes.practical - t)]
+      ]));
+    }
+    p.body.appendChild(App.note('100점은 1등의 점수가 아니라 <b>미리 정해 둔 기준</b>입니다. 그래서 모델을 더하거나 빼도 다른 모델의 점수는 그대로입니다. ' +
+      '예측력과 투자 성과는 기준선보다 많이 못하면 −100점 아래로도 내려갑니다.'));
+    return p;
+  }
+
   //  포스터 결론 ③의 '종목 선정과 모델 설정의 한계'를 풀어 쓴 것
   function limits() {
     const p = App.panel('연구의 한계', { sub: '종목 선정과 모델 설정에 한계가 있어, 다른 경우에도 그대로 맞는다고 말할 수 없습니다' });
@@ -294,5 +324,5 @@
   }
 
   root.DET = root.DET || {};
-  root.DET.score = { group: groupPanel, stats: statsPanel, verdict: verdictPanel, limits: limits, five: five };
+  root.DET.score = { group: groupPanel, stats: statsPanel, verdict: verdictPanel, limits: limits, five: five, calc: calc };
 })(window.QL = window.QL || {});

@@ -58,7 +58,7 @@
     const title = head.querySelector('h1');
     const box = App.add(el, '', 'race');
     const r = FX.race(box, lines, {
-      dates: [hold.daily.dates[0]].concat(Array.from(hold.daily.dates)), fmt: man, seconds: 10,
+      dates: [hold.daily.dates[0]].concat(Array.from(hold.daily.dates)), fmt: man, seconds: 2,
       onEnd: function () { title.textContent = win ? name + App.josa(name, '이', '가') + ' 1등으로 들어왔습니다' : '바이앤홀드가 이겼습니다'; }
     });
     const go = function () { title.textContent = '출발!'; r.play(); };

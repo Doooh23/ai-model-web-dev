@@ -129,17 +129,21 @@
   }
   App.card = function (id, list) {
     const ids = list || root.REG.list({}).map(function (d) { return d.id; });
+    const hit = document.activeElement, seen = hit && hit.matches('button') && hit.querySelector('.ch'), from = seen && seen.getBoundingClientRect();
     const box = U.el('div', 'pcard');
     const paint = function (k) {
       box.style.setProperty('--c', CHAR.color(k));
       box.innerHTML = cardHTML(k);
-      root.FX.hop(box);
     };
     let at = Math.max(0, ids.indexOf(id));
     paint(ids[at]);
-    App.sheet(box, { title: '모델 카드', cls: 'card-sheet', move: ids.length < 2 ? null : function (s) {
-      at = (at + s + ids.length) % ids.length; paint(ids[at]);
+    const s = App.sheet(box, { title: '모델 카드', cls: 'card-sheet', move: ids.length < 2 ? null : function (d) {
+      at = (at + d + ids.length) % ids.length; paint(ids[at]); root.FX.hop(box);
     } });
+    s.style.animationName = 'none';                  // 다 열린 자리를 재고
+    const art = box.querySelector('.pcard-art .ch');
+    if (from && from.width) root.FX.fly(from, art); else root.FX.hop(box);
+    s.style.animationName = '';
   };
 
   /* ========================================================================
@@ -203,6 +207,9 @@
     s.bg.addEventListener('click', App.closeSheet);
     document.body.appendChild(s.bg);
     document.body.appendChild(s);
+    //  누른 단추 쪽에서 펼쳐집니다
+    const r = from && from !== document.body && from.getBoundingClientRect(), o = r && r.width && [r.left + r.width / 2 - s.offsetLeft, r.top + r.height / 2 - s.offsetTop];
+    if (o) s.style.transformOrigin = o[0] + 'px ' + o[1] + 'px';
     document.querySelector('.shell').inert = true;
     sheet = s;
     if (!s.move) App.zoom(0);

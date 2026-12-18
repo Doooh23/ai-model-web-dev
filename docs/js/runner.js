@@ -141,7 +141,7 @@
     return { t: t, full: true, cls: cls, draw: function (el) {
       if (!App.needFullData(el)) return null;
       if (RUN.fresh() && !job) return draw(el, EXP.last);      // 조건을 바꿨으면 옛 결과 대신 시험부터
-      return RUN.classroom(el, App.refresh);
+      return RUN.classroom(el, App.reveal);
     } };
   };
 

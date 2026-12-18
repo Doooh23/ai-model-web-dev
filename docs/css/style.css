@@ -79,10 +79,11 @@ button:disabled { cursor: default; }
 .top { display: flex; align-items: center; padding: .9rem 1.6rem 0; flex: none; }
 .logo { font: 400 2.4rem var(--disp); white-space: nowrap; padding: .4rem 1rem; }
 .logo span { font-size: 1.7rem; }
-.rail { flex: 1; display: flex; justify-content: center; min-width: 0; }
-.step { display: flex; align-items: center; height: 4rem; padding: 0 1.3rem; border-radius: 4rem; font-size: 2.05rem; font-weight: 700; white-space: nowrap; letter-spacing: -.03em; transition: background-color .2s, color .2s, transform .16s var(--out); }
+.rail { position: relative; flex: 1; display: flex; justify-content: center; min-width: 0; }
+#pill { position: absolute; left: 0; top: 0; height: 4rem; border-radius: 4rem; background: var(--ink); opacity: 0; transition: transform .32s var(--out), width .32s var(--out), opacity .2s; }
+.step { position: relative; z-index: 1; display: flex; align-items: center; height: 4rem; padding: 0 1.3rem; border-radius: 4rem; font-size: 2.05rem; font-weight: 700; white-space: nowrap; letter-spacing: -.03em; transition: background-color .2s, color .1s, transform .16s var(--out); }
 .step b { margin-right: .5rem; font: 400 2.1rem var(--disp); }
-.step.on { background: var(--ink); color: #fff; }
+.step.on { color: #fff; }
 .tool { height: 4rem; padding: 0 1.3rem; border-radius: 4rem; background: #fff; box-shadow: var(--edge); font-size: 1.75rem; font-weight: 700; margin-left: .7rem; display: flex; align-items: center; white-space: nowrap; transition: transform .16s var(--out); }
 .tool .ic { width: 2.2rem; height: 2.2rem; }
 
@@ -91,13 +92,16 @@ button:disabled { cursor: default; }
 .scene { position: relative; height: 100%; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; align-items: center; padding: .8rem 4rem; }
 /* 가운데 정렬은 여백으로 — 내용이 넘쳐도 제목 위가 잘리지 않습니다 */
 .scene::before, .scene::after { content: ''; margin: auto; }
-.scene.from-right { animation: from-right .34s var(--out); }
-.scene.from-left { animation: from-left .34s var(--out); }
+.scene.entering { overflow: hidden; }
+.scene.leaving { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; overflow: hidden; }
+.stage { touch-action: pan-y; }
 #boot { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; font: 400 3.4rem var(--disp); }
 
 .deck { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 1.6rem 1.4rem; }
 .nav-btn { height: 6rem; min-width: 17rem; padding: 0 2.2rem; border-radius: 6rem; display: flex; align-items: center; justify-content: center; font: 400 2.5rem var(--disp); white-space: nowrap; transition: transform .16s var(--out); }
-.nav-btn .ic { width: 2.6rem; height: 2.6rem; }
+.nav-btn .ic { width: 2.6rem; height: 2.6rem; transition: transform .2s var(--out); }
+.nav-btn.next:active .ic { transform: translateX(.7rem); }
+.nav-btn.prev:active .ic { transform: translateX(-.7rem) scaleX(-1); }
 .nav-btn.prev { background: #fff; box-shadow: var(--edge); }
 .nav-btn.prev .ic { margin-right: .9rem; }
 .nav-btn.next { background: var(--ink); color: #fff; min-width: 27rem; }
@@ -136,6 +140,8 @@ button.card, .face, .tower, .pod, .rank, .pick { transition: transform .16s var(
 @media (hover: hover) and (pointer: fine) {
   button.card:hover, .face:not(:disabled):hover { transform: translateY(-.5rem); }
   .step:not(.on):hover { background: rgba(255, 255, 255, .6); }
+  .nav-btn.next:hover .ic { transform: translateX(.5rem); }
+  .nav-btn.prev:hover .ic { transform: translateX(-.5rem) scaleX(-1); }
   .btn:hover, .nav-btn:not(:disabled):hover { transform: translateY(-.2rem); }
 }
 
@@ -146,8 +152,9 @@ button.card, .face, .tower, .pod, .rank, .pick { transition: transform .16s var(
 input[type=text] { font: 600 2.4rem var(--sans); height: 6rem; padding: 0 2rem; border: .25rem solid var(--ink); border-radius: 1.6rem; background: #fff; color: var(--ink); }
 input[type=text]::placeholder { color: #5b6370; }
 input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 4rem; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
-input[type=range]::-webkit-slider-runnable-track { height: 1.1rem; border-radius: 1.1rem; background: #d5d9e0; }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 3.6rem; height: 3.6rem; margin-top: -1.25rem; border-radius: 50%; background: var(--ink); }
+input[type=range]::-webkit-slider-runnable-track { height: 1.1rem; border-radius: 1.1rem; background: linear-gradient(var(--ink), var(--ink)) 0 / var(--p, 0%) 100% no-repeat #d5d9e0; }
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.14); }
+input[type=range]::-webkit-slider-thumb { transition: transform .16s var(--out); -webkit-appearance: none; width: 3.6rem; height: 3.6rem; margin-top: -1.25rem; border-radius: 50%; background: var(--ink); }
 input[type=range]::-moz-range-track { height: 1.1rem; border-radius: 1.1rem; background: #d5d9e0; }
 input[type=range]::-moz-range-thumb { width: 3.6rem; height: 3.6rem; border: 0; border-radius: 50%; background: var(--ink); }
 .waiting { text-align: center; }
@@ -172,10 +179,10 @@ input[type=range]::-moz-range-thumb { width: 3.6rem; height: 3.6rem; border: 0; 
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.1); } }
 @keyframes breathe { from { transform: scale(1, 1); } to { transform: scale(1.02, .965); } }
 @keyframes think { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
-@keyframes from-right { from { opacity: 0; transform: translateX(5rem); } }
-@keyframes from-left { from { opacity: 0; transform: translateX(-5rem); } }
 @keyframes fade { from { opacity: 0; } }
-@keyframes sheet-in { from { opacity: 0; transform: translateY(3rem); } }
+@keyframes sheet-in { from { opacity: 0; transform: scale(.95); } }
+.flying { position: fixed; z-index: 70; pointer-events: none; transform-origin: 0 0; }
+.flying .ch { width: 100%; height: 100%; display: block; }
 
 /* ============================================================================
  *  시트 — 선수 카드 · 자세한 표
@@ -298,12 +305,15 @@ h1 .term { border-bottom-width: .45rem; border-bottom-color: currentColor; }
   .g4, .g-1-2 { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 700px) and (max-aspect-ratio: 1/1) {
+  .deck .dot { padding: .7rem .3rem; }             /* 장면이 8개여도 다음 단추가 잘리지 않게 */
+  .deck .dot::before { width: 1rem; height: 1rem; }
+  .deck .dot.on::before { width: 2.2rem; }
   html { font-size: 2vw; }
   .sheet { left: 0; right: 0; top: 0; bottom: 0; border-radius: 0; }
   .sheet-bar { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: opacity, background-color, color !important; }
-  .scene.from-right, .scene.from-left, .sheet { animation: fade .2s ease !important; }
+  .sheet { animation: fade .2s ease !important; }
 }
 @media print { .top, .deck { display: none; } }

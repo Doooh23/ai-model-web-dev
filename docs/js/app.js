@@ -15,6 +15,7 @@
 (function (root) {
   'use strict';
   const U = root.U, DATA = root.DATA, App = root.App;
+  const FX = root.FX;
   const $ = U.$, $$ = U.$$;
 
   App.STEPS = [
@@ -49,7 +50,11 @@
     if (f) { try { f(); } catch (e) { console.error(e); } }
   }
 
+  const HURRY = 280;             // 이보다 빨리 연달아 넘기면 움직임을 건너뜁니다(ms)
+  let placedAt = -1e9;
   function place(id, i, dir) {
+    const now = performance.now(), calm = dir && now - placedAt > HURRY;
+    placedAt = now;
     runCleanup();
     App.closeSheet();
     $('#next').classList.remove('nudge');
@@ -60,8 +65,11 @@
     el.setAttribute('aria-label', sc.t);
     el.tabIndex = -1;
     const host = $('#screen');
-    host.innerHTML = '';
+    Array.from(host.children).forEach(function (old) {
+      if (calm && typeof dir === 'number' && !old.classList.contains('leaving')) FX.leave(old, dir > 0 ? 1 : -1); else old.remove();
+    });
     host.appendChild(el);
+    FX.live = !!calm && !FX.reduce;
     try {
       cleanup = sc.draw(el) || null;
     } catch (e) {
@@ -70,7 +78,8 @@
     }
     if (sc.back) el.insertBefore(App.btn(sc.back, { kind: 'soft back', icon: 'arrow', onClick: function () { App.go(id, 0); } }), el.firstChild);
     unwatch = root.TIP.watch(el);
-    if (dir) el.classList.add(dir > 0 ? 'from-right' : 'from-left');
+    if (calm) FX.enter(el, dir === 'up' ? 'up' : (dir > 0 ? 1 : -1));
+    FX.live = false;
     el.focus({ preventScroll: true });
     controls();
     history.replaceState(null, '', '#' + id + (i ? '/' + (i + 1) : ''));
@@ -81,11 +90,13 @@
   App.go = function (id, i) {
     if (!App.screens[id]) return;
     const at = Math.max(0, Math.min(scenesOf(id).length - 1, i || 0));
-    const dir = App.screen === null ? 0 : (id === App.screen ? at - App.scene : rank(id) - rank(App.screen));
+    const dir = App.screen === null ? 'up' : (id === App.screen ? at - App.scene : rank(id) - rank(App.screen));
     place(id, at, dir);
   };
   //  지금 장면을 그 자리에서 다시 그립니다(데이터 도착, 시험 종료)
   App.refresh = function () { if (App.screen) place(App.screen, App.scene, 0); };
+  //  시험이 막 끝났을 때. 같은 자리지만 결과가 새로 나온 것이라 아래에서 떠오릅니다
+  App.reveal = function () { if (App.screen) place(App.screen, App.scene, 'up'); };
 
   //  차례로 넘기지 않는 화면. 단추는 숨겨도 키보드·밀기·발표 리모컨은 이 길을 따릅니다
   function detour(d) {
@@ -128,6 +139,15 @@
     $('#next span').textContent = gate && gate.run ? gate.label : (n.id === App.screen ? scenesOf(n.id)[n.i].t : App.stepOf(n.id).name);
   }
 
+  //  지금 단계를 가리키는 검은 표시가 다음 단계로 미끄러집니다
+  function pill() {
+    const on = $('.step.on'), p = $('#pill');
+    p.style.opacity = on ? 1 : 0;
+    if (!on) return;
+    p.style.width = on.offsetWidth + 'px';
+    p.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+  }
+
   //  위·아래 조작부를 지금 장면에 맞춥니다
   function controls() {
     $$('.step').forEach(function (b) {
@@ -135,15 +155,20 @@
       b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
+    pill();
     const dots = $('#dots');
-    dots.innerHTML = '';
-    scenesOf(App.screen).forEach(function (s, i) {
-      const b = U.el('button', 'dot' + (i === App.scene ? ' on' : ''));
-      b.type = 'button';
-      b.setAttribute('aria-label', (i + 1) + '번째 장면: ' + s.t);
-      b.addEventListener('click', function () { App.go(App.screen, i); });
-      dots.appendChild(b);
-    });
+    if (dots.dataset.of !== App.screen) {      // 단계가 바뀔 때만 새로 만듭니다. 같은 점이어야 길이가 부드럽게 변합니다
+      dots.dataset.of = App.screen;
+      dots.innerHTML = '';
+      scenesOf(App.screen).forEach(function (s, i) {
+        const b = U.el('button', 'dot');
+        b.type = 'button';
+        b.setAttribute('aria-label', (i + 1) + '번째 장면: ' + s.t);
+        b.addEventListener('click', function () { App.go(App.screen, i); });
+        dots.appendChild(b);
+      });
+    }
+    Array.from(dots.children).forEach(function (b, i) { b.classList.toggle('on', i === App.scene); });
     const bare = scenesOf(App.screen)[App.scene].bare;
     [$('#prev'), dots].forEach(function (x) { x.style.visibility = bare ? 'hidden' : ''; });
     $('#prev').disabled = !neighbor(-1);
@@ -193,19 +218,36 @@
     else if (/^[0-7]$/.test(e.key)) App.go(ORDER[+e.key]);
   }
 
+  //  장면이 손가락을 따라 움직입니다. 넘길 곳이 없으면 조금만 끌려옵니다
   function wireSwipe(st) {
     let from = null;
+    const LOCK = 12, FREE = .85, STUCK = .16;
+    const canMove = function (d) { return d > 0 && gate ? !!gate.run : !!neighbor(d); };
+    const release = function (el) { if (el && el.isConnected && !el.classList.contains('leaving')) FX.settle(el); };
     st.addEventListener('touchstart', function (e) {
+      if (from) release(from.el);
       const t = e.touches[0];
-      from = e.touches.length === 1 && !e.target.closest('input, .no-swipe') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+      from = e.touches.length === 1 && !e.target.closest('input, .no-swipe') ? { x: t.clientX, y: t.clientY, at: Date.now(), el: $('#screen').lastElementChild, drag: null } : null;
     }, { passive: true });
+    st.addEventListener('touchmove', function (e) {
+      if (!from || from.drag === false) return;
+      const dx = e.touches[0].clientX - from.x, dy = e.touches[0].clientY - from.y;
+      if (from.drag === null) {
+        if (Math.abs(dx) < LOCK && Math.abs(dy) < LOCK) return;
+        from.drag = Math.abs(dx) > Math.abs(dy) * 1.4;
+        if (!from.drag) return;
+      }
+      from.el.style.transform = 'translateX(' + dx * (canMove(dx < 0 ? 1 : -1) ? FREE : STUCK) + 'px)';
+    }, { passive: true });
+    st.addEventListener('touchcancel', function () { if (from) release(from.el); from = null; }, { passive: true });
     st.addEventListener('touchend', function (e) {
       if (!from) return;
+      const el = from.el;
       const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
       const fast = Math.abs(dx) / Math.max(1, Date.now() - from.at) > .5;
       from = null;
-      if (Math.abs(dx) < Math.abs(dy) * 1.8 || Math.abs(dx) < (fast ? 60 : 160)) return;
-      move(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) >= Math.abs(dy) * 1.8 && Math.abs(dx) >= (fast ? 60 : 160)) move(dx < 0 ? 1 : -1);
+      release(el);
     }, { passive: true });
   }
 
@@ -221,6 +263,9 @@
       b.dataset.screen = s.id;
       b.addEventListener('click', function () { App.go(s.id); });
     });
+    App.add($('#rail'), '', '', 'i').id = 'pill';
+    window.addEventListener('resize', pill);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(pill);
     $$('[data-ic]').forEach(function (i) { i.innerHTML = App.icon(i.dataset.ic); });
     $('#full').addEventListener('click', App.fullscreen);
     $('#prev').addEventListener('click', App.prev);

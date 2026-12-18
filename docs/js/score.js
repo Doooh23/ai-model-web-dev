@@ -137,7 +137,8 @@
   };
 
   // 안정성 — 승률 · 폴드 간 편차 · 시드 간 편차
-  S.stabilityScore = function (r, refs) {
+  S.STABILITY_MIX = { win: 0.5, fold: 0.3, seed: 0.2 };
+  S.stabilityParts = function (r, refs) {
     const fw = S.foldWins(r, refs);
     if (!isFinite(fw.rate)) return null;
     const ref = S.SD_REF[r.task] || 0.10;
@@ -167,7 +168,11 @@
       seedPart = clip(100 * (1 - sdRel / (ref / 2)), -100, 100);
     }
 
-    return 0.5 * winPart + 0.3 * foldPart + 0.2 * seedPart;
+    return { win: winPart, fold: foldPart, seed: seedPart };
+  };
+  S.stabilityScore = function (r, refs) {
+    const p = S.stabilityParts(r, refs), m = S.STABILITY_MIX;
+    return p && m.win * p.win + m.fold * p.fold + m.seed * p.seed;
   };
 
   // 실용성 — 학습 시간(로그 눈금)과 해석 가능성. 1초 + 해석'중' 이 0점입니다.

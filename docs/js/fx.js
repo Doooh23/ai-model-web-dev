@@ -1,9 +1,11 @@
 /* ============================================================================
  *  fx.js — 움직임
  *
- *  움직임은 네 가지 일에만 씁니다.
+ *  움직임은 뜻이 있을 때만 씁니다.
+ *    enter    새 장면이 왔다       leave    옛 장면이 갔다
  *    hop      눌렀다는 대답        countTo  숫자가 바뀌었다
  *    flip     순위가 바뀌었다      race     시간이 흐른다(자산 경주)
+ *    fly      누른 캐릭터가 카드로 커졌다
  *  「움직임 줄이기」를 켠 사람에게는 모두 결과 상태로 바로 갑니다.
  * ==========================================================================*/
 (function (root) {
@@ -11,6 +13,76 @@
   const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const OUT = 'cubic-bezier(.23,1,.32,1)';
   const FX = { reduce: reduce };
+
+  /* ------------------------------------------------------------------------
+   *  장면 넘기기
+   *    들어올 때  제목 → 카드 차례로. 넘긴 방향에서 조금 밀려 들어옵니다
+   *    나갈 때    반대쪽으로 빠르게 흐려집니다(들어올 때의 절반 시간)
+   *  카드에 data-at(ms)이 있으면 그 시각에 나옵니다(시상대·총점 공개 순서).
+   * ----------------------------------------------------------------------*/
+  const GROUPS = '.axes4,.sum,.podium,.skies,.teams,.roster,.flips,.hints,.stocks,.steps3,.twoq,.finals,.five,.setup,.lucks,.verdict3,.crowd,.room';
+  const FIRST = 50, GAP = 45, SPAN = 320, IN = 420, GO = 170;
+  FX.live = false;             // 지금 그리는 장면이 움직이며 들어오는 중인가
+
+  //  dir: 1 오른쪽에서 · −1 왼쪽에서 · 'up' 아래에서
+  FX.enter = function (scene, dir) {
+    if (reduce || !scene.animate) return;
+    const shift = dir === 'up' ? 'translateY(2.4rem) ' : 'translateX(' + dir * 3.6 + 'rem) ';
+    const show = function (n, at) {
+      const s = getComputedStyle(n), t = s.transform === 'none' ? '' : s.transform;
+      n.animate([{ opacity: 0, transform: shift + t }, { opacity: s.opacity, transform: t || 'none' }],
+        { duration: IN, delay: n.dataset.at ? +n.dataset.at : at, easing: OUT, fill: 'backwards' });
+    };
+    let at = 0, last = 0;
+    Array.from(scene.children).forEach(function (n) {
+      if (n.classList.contains('confetti')) return;
+      const kids = n.matches(GROUPS) ? Array.from(n.children) : [n], gap = Math.min(GAP, SPAN / kids.length);
+      kids.forEach(function (k, i) { show(k, at + i * gap); last = Math.max(last, k.dataset.at ? +k.dataset.at : at + i * gap); });
+      at = Math.min(last + FIRST, 900);
+    });
+    scene.classList.add('entering');       // 밀려 들어오는 동안 스크롤 막대가 번쩍이지 않게
+    setTimeout(function () { scene.classList.remove('entering'); }, last + IN);
+  };
+  FX.leave = function (scene, dir) {
+    if (reduce || !scene.animate) { scene.remove(); return; }
+    const t = getComputedStyle(scene).transform;
+    scene.classList.add('leaving');
+    scene.setAttribute('aria-hidden', 'true');
+    scene.inert = true;
+    const x = t === 'none' ? 0 : parseFloat(t.split(',')[4]) || 0;      // 손가락으로 밀던 자리에서 이어집니다
+    scene.animate([{ opacity: 1, transform: 'translateX(' + x + 'px)' }, { opacity: 0, transform: 'translateX(calc(' + x + 'px - ' + dir * 3 + 'rem))' }],
+      { duration: GO, easing: OUT, fill: 'forwards' });
+    setTimeout(function () { scene.remove(); }, GO);
+  };
+  //  덜 밀었을 때 제자리로
+  FX.settle = function (el) {
+    const t = el.style.transform;
+    el.style.transform = '';
+    if (t && !reduce && el.animate) el.animate([{ transform: t }, { transform: 'none' }], { duration: 320, easing: OUT });
+  };
+  //  들어오는 장면에서만 0부터 셉니다. 다시 그릴 때는 값을 바로 적습니다
+  FX.tally = function (el, v, fmt, at) {
+    if (!FX.live || reduce) { el.textContent = fmt(v); return; }
+    el.__v = 0; el.textContent = fmt(0);
+    setTimeout(function () { if (el.isConnected) FX.countTo(el, v, fmt, 700); }, at || 0);
+  };
+  //  누른 캐릭터가 카드 속 큰 그림 자리로 날아갑니다
+  FX.fly = function (from, to) {
+    if (reduce || !from || !from.width || !to || !to.animate) return;
+    const b = to.getBoundingClientRect();
+    if (!b.width) return;
+    const g = document.createElement('div');
+    g.className = 'flying';
+    g.setAttribute('aria-hidden', 'true');
+    g.style.cssText = 'left:' + b.left + 'px;top:' + b.top + 'px;width:' + b.width + 'px;height:' + b.height + 'px';
+    g.appendChild(to.cloneNode(true));
+    document.body.appendChild(g);
+    to.style.visibility = 'hidden';
+    const k = from.width / b.width;
+    g.animate([{ transform: 'translate(' + (from.left - b.left) + 'px,' + (from.top - b.top) + 'px) scale(' + k + ')' }, { transform: 'none' }],
+      { duration: 380, easing: OUT });
+    setTimeout(function () { to.style.visibility = ''; g.remove(); }, 380);
+  };
 
   //  캐릭터가 콩 뜁니다
   FX.hop = function (el) {
@@ -52,7 +124,7 @@
       const n = k.getBoundingClientRect(), dx = old[i].left - n.left, dy = old[i].top - n.top;
       if (!dx && !dy) return;
       k.__flip = k.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }],
-        { duration: 420, easing: 'cubic-bezier(.77,0,.175,1)' });
+        { duration: 360, easing: OUT });
     });
   };
 
